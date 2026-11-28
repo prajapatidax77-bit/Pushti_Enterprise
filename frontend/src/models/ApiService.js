@@ -6,7 +6,9 @@ export const API_URL = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL.endsWith('/api/v1')
     ? import.meta.env.VITE_API_URL
     : `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api/v1`)
-  : "http://192.168.0.16:50000/api/v1";
+  : (import.meta.env.PROD
+  ? "https://pushti-enterprise.onrender.com/api/v1"
+  : "http://192.168.0.16:50000/api/v1");
 // export const API_URL = "http://10.215.78.41:50000/api/v1";
 // export const API_URL = "/api/v1";
 
