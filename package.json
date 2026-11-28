@@ -1,0 +1,14 @@
+{
+  "name": "tally-prime-accounting-erp",
+  "version": "1.0.0",
+  "description": "Complete Tally Prime Style Full-Stack Accounting Software with Double-Entry Accounting Engine and Financial Reporting",
+  "scripts": {
+    "server": "cd backend && npm start",
+    "client": "cd frontend && npm run dev",
+    "seed": "cd backend && node seed.js",
+    "clear": "cd backend && node clearData.js",
+    "build:client": "cd frontend && npm run build"
+  },
+  "author": "Antigravity Engineering",
+  "license": "ISC"
+}

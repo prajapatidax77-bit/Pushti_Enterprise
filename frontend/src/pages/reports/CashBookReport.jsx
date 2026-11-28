@@ -1,0 +1,314 @@
+import React, { useState, useEffect } from 'react';
+import api from '../../services/api';
+import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatters';
+import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
+import ReportFilterBar from '../../components/common/ReportFilterBar';
+import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import { Wallet, Eye, RefreshCw } from 'lucide-react';
+
+const CashBookReport = () => {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState(formatInputDate(new Date('2026-04-01')));
+  const [endDate, setEndDate] = useState(formatInputDate(new Date('2027-03-31')));
+  const [search, setSearch] = useState('');
+  const [viewVoucher, setViewVoucher] = useState(null);
+
+  const fetchReport = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/reports/cash-book', {
+        params: { startDate, endDate }
+      });
+      if (res.data) setData(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReport();
+  }, []);
+
+  const filteredRecords = data?.records?.filter(r => {
+    if (!search) return true;
+    const s = search.toLowerCase();
+    return (
+      r.voucherNumber?.toLowerCase().includes(s) ||
+      r.oppositeParty?.toLowerCase().includes(s) ||
+      r.narration?.toLowerCase().includes(s)
+    );
+  }) || [];
+
+  const handleExportExcel = () => {
+    const rows = [
+      {
+        'Date': formatDate(startDate),
+        'Voucher Type': '-',
+        'Voucher No': '-',
+        'Particulars': 'Opening Balance B/F (Cash in Hand)',
+        'Receipts (Dr) (₹)': '-',
+        'Payments (Cr) (₹)': '-',
+        'Running Balance (₹)': `${formatCurrency(data?.openingBalance || 0)} ${data?.openingBalanceType || ''}`
+      },
+      ...filteredRecords.map(r => ({
+        'Date': formatDate(r.date),
+        'Voucher Type': r.voucherType,
+        'Voucher No': r.voucherNumber,
+        'Particulars': r.oppositeParty,
+        'Receipts (Dr) (₹)': r.receipts > 0 ? r.receipts : 0,
+        'Payments (Cr) (₹)': r.payments > 0 ? r.payments : 0,
+        'Running Balance (₹)': `${r.runningBalance} ${r.balanceType}`
+      })),
+      {
+        'Date': '',
+        'Voucher Type': '',
+        'Voucher No': '',
+        'Particulars': 'TOTAL INFLOWS / OUTFLOWS & CLOSING CASH:',
+        'Receipts (Dr) (₹)': data?.totalReceipts || 0,
+        'Payments (Cr) (₹)': data?.totalPayments || 0,
+        'Running Balance (₹)': `${formatCurrency(data?.closingBalance || 0)} ${data?.closingBalanceType || ''}`
+      }
+    ];
+    exportToExcel(rows, 'Cash_Book_Report');
+  };
+
+  const handleExportPDF = () => {
+    const columns = ['Date', 'Type', 'Vch No', 'Particulars', 'Receipts (₹)', 'Payments (₹)', 'Balance (₹)'];
+    const rows = [
+      [
+        formatDate(startDate),
+        '-',
+        '-',
+        'Opening Balance B/F (Cash in Hand)',
+        '-',
+        '-',
+        `${formatCurrency(data?.openingBalance || 0)} ${data?.openingBalanceType || ''}`
+      ],
+      ...filteredRecords.map(r => [
+        formatDate(r.date),
+        r.voucherType,
+        r.voucherNumber,
+        r.oppositeParty,
+        r.receipts > 0 ? formatCurrency(r.receipts) : '-',
+        r.payments > 0 ? formatCurrency(r.payments) : '-',
+        `${formatCurrency(r.runningBalance)} ${r.balanceType}`
+      ])
+    ];
+    const foot = [
+      [
+        {
+          content: 'TOTAL INFLOWS / OUTFLOWS & CLOSING CASH:',
+          colSpan: 4,
+          styles: { halign: 'right', fontStyle: 'bold' }
+        },
+        {
+          content: formatCurrency(data?.totalReceipts || 0),
+          styles: { halign: 'right', fontStyle: 'bold' }
+        },
+        {
+          content: formatCurrency(data?.totalPayments || 0),
+          styles: { halign: 'right', fontStyle: 'bold' }
+        },
+        {
+          content: `${formatCurrency(data?.closingBalance || 0)} ${data?.closingBalanceType || ''}`,
+          styles: { halign: 'right', fontStyle: 'bold' }
+        }
+      ]
+    ];
+    const columnStyles = {
+      0: { cellWidth: 26, halign: 'center' },
+      1: { cellWidth: 22, halign: 'center' },
+      2: { cellWidth: 26, halign: 'center' },
+      3: { cellWidth: 73, halign: 'left' },
+      4: { cellWidth: 42, halign: 'right' },
+      5: { cellWidth: 42, halign: 'right' },
+      6: { cellWidth: 46, halign: 'right' }
+    };
+    exportToPDF({
+      title: `Cash Book Report (${formatDate(startDate)} to ${formatDate(endDate)})`,
+      columns,
+      rows,
+      foot,
+      columnStyles,
+      fileName: 'Cash_Book_Report'
+    });
+  };
+
+  const handleView = async (vchId) => {
+    try {
+      const res = await api.get(`/vouchers/${vchId}`);
+      const v = res?.data || res;
+      if (v) setViewVoucher(v);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to load voucher details');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Title */}
+      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <Wallet className="w-5 h-5 text-amber-600" />
+          <div>
+            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+              Cash Book (Cash-in-Hand Register)
+            </h1>
+            <p className="text-[11px] text-gray-500">
+              Audit journal of all physical cash receipts, disbursements, and vault balance
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center space-x-3 text-xs font-mono">
+          <div className="bg-gray-100 px-3 py-1 rounded border border-gray-200">
+            <span className="text-gray-500">Opening: </span>
+            <span className="font-bold text-gray-900">{formatCurrency(data?.openingBalance)}</span>
+          </div>
+          <div className="bg-sky-50 px-3 py-1 rounded border border-sky-200">
+            <span className="text-sky-700">Closing Cash: </span>
+            <span className="font-bold text-sky-900 text-sm">{formatCurrency(data?.closingBalance)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Clean Print Header */}
+      <div className="hidden print:block mb-3 text-center border-b-2 border-black pb-2">
+        <h2 className="text-base font-bold uppercase tracking-wide">Cash Book Report</h2>
+        <div className="text-xs text-gray-700 font-mono">Period: {formatDate(startDate)} to {formatDate(endDate)}</div>
+      </div>
+
+      {/* Filter Bar */}
+      <ReportFilterBar
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        search={search}
+        setSearch={setSearch}
+        onApplyFilter={fetchReport}
+        onPrint={() => window.print()}
+        onExportExcel={handleExportExcel}
+        onExportPDF={handleExportPDF}
+      />
+
+      {/* Data Table */}
+      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="tally-table">
+            <thead>
+              <tr>
+                <th className="w-10">#</th>
+                <th className="w-[100px]">Date</th>
+                <th className="w-24">Type</th>
+                <th className="w-28">Vch No</th>
+                <th className="w-[250px]">Particulars / Opposite Account</th>
+                <th className="w-32 text-right">Receipts (Dr) (₹)</th>
+                <th className="w-32 text-right">Payments (Cr) (₹)</th>
+                <th className="w-36 text-right">Cash Balance</th>
+                <th className="w-16 text-center no-print">View</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Opening Row */}
+              <tr className="bg-gray-50 font-semibold border-b border-gray-200">
+                <td className="text-center font-mono text-gray-400">&bull;</td>
+                <td className="font-mono text-center text-gray-600">{formatDate(startDate)}</td>
+                <td colSpan="3" className="italic text-gray-700">Opening Balance B/F (Cash in Hand)</td>
+                <td className="text-right font-mono text-gray-400">-</td>
+                <td className="text-right font-mono text-gray-400">-</td>
+                <td className="text-right font-mono font-bold text-blue-900">
+                  {formatCurrency(data?.openingBalance)} {data?.openingBalanceType}
+                </td>
+                <td className="no-print"></td>
+              </tr>
+
+              {loading ? (
+                <tr>
+                  <td colSpan="9" className="text-center py-6 text-gray-500">
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    Loading Cash Book...
+                  </td>
+                </tr>
+              ) : filteredRecords.length > 0 ? (
+                filteredRecords.map((r, idx) => (
+                  <tr key={idx}>
+                    <td className="text-center text-gray-500 font-mono">{idx + 1}</td>
+                    <td className="font-mono text-center text-gray-700">{formatDate(r.date)}</td>
+                    <td className="text-center">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-gray-100 text-gray-800 border border-gray-200">
+                        {r.voucherType}
+                      </span>
+                    </td>
+                    <td className="font-mono font-bold text-blue-900">{r.voucherNumber}</td>
+                    <td>
+                      <div className="font-bold text-gray-900">{r.oppositeParty}</div>
+                    </td>
+                    <td className="text-right font-mono font-bold text-emerald-800">
+                      {r.receipts > 0 ? formatCurrency(r.receipts) : '-'}
+                    </td>
+                    <td className="text-right font-mono font-bold text-rose-800">
+                      {r.payments > 0 ? formatCurrency(r.payments) : '-'}
+                    </td>
+                    <td className="text-right font-mono font-bold text-[#0D47A1]">
+                      {formatCurrency(r.runningBalance)} {r.balanceType}
+                    </td>
+                    <td className="text-center no-print">
+                      <button
+                        onClick={() => handleView(r.voucherId)}
+                        className="p-1 text-sky-700 hover:bg-sky-50 rounded"
+                        title="Print / View Voucher"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="9" className="text-center py-6 text-gray-500">
+                    No cash transactions recorded for the selected period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            {data && (
+              <tfoot>
+                <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                  <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700 whitespace-nowrap">
+                    Total Inflows / Outflows & Closing Cash:
+                  </td>
+                  <td className="p-2.5 text-right font-mono text-sm text-emerald-900 whitespace-nowrap">
+                    {formatCurrency(data.totalReceipts)}
+                  </td>
+                  <td className="p-2.5 text-right font-mono text-sm text-rose-900 whitespace-nowrap">
+                    {formatCurrency(data.totalPayments)}
+                  </td>
+                  <td className="p-2.5 text-right font-mono text-sm text-blue-900 whitespace-nowrap">
+                    {formatCurrency(data.closingBalance)} {data.closingBalanceType}
+                  </td>
+                  <td className="no-print"></td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+
+      {
+        viewVoucher && (
+          <VoucherPrintModal
+            voucher={viewVoucher}
+            onClose={() => setViewVoucher(null)}
+          />
+        )
+      }
+    </div >
+  );
+};
+
+export default CashBookReport;

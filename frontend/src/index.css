@@ -1,0 +1,195 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #F5F5F5;
+    color: #222222;
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Accounting Table styling */
+.tally-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.tally-table th {
+  background-color: #E8EEF5;
+  color: #0D47A1;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  border: 1px solid #D6D6D6;
+  padding: 6px 10px;
+}
+
+.tally-table td {
+  border: 1px solid #E0E0E0;
+  padding: 5px 8px;
+  vertical-align: middle;
+}
+
+.tally-table tr:hover td {
+  background-color: #F3F7FA;
+}
+
+/* Print Styles */
+@media print {
+  @page {
+    size: auto;
+    margin: 8mm 10mm;
+  }
+
+  /* Make all print text bold and high-contrast black */
+  *,
+  *::before,
+  *::after {
+    font-weight: 700 !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* When voucher modal is open and printing, hide root app */
+  body.voucher-print-open>#root {
+    display: none !important;
+  }
+
+  /* Hide header, sidebar, navigation, breadcrumbs, filter bar, all buttons and inputs */
+  header,
+  aside,
+  nav,
+  button,
+  input,
+  select,
+  textarea,
+  .no-print,
+  .tally-shortcut-bar,
+  th.no-print,
+  td.no-print,
+  th:last-child:has(button),
+  td:last-child:has(button) {
+    display: none !important;
+  }
+
+  /* Unclip containers and remove background colors / shadows for printing */
+  html,
+  body,
+  #root,
+  .min-h-screen,
+  main,
+  .flex-1,
+  .overflow-y-auto,
+  .overflow-x-auto,
+  .overflow-hidden,
+  [class*="h-[calc(100vh"] {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+    font-weight: 700 !important;
+  }
+
+  /* Print container for modals */
+  .print-container {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-weight: 700 !important;
+    color: #000000 !important;
+  }
+
+  /* Reset fixed positioning during print */
+  .fixed.inset-0 {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Tables styling for crisp, clean print */
+  table,
+  .tally-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10pt !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    page-break-inside: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+
+  th,
+  td,
+  .tally-table th,
+  .tally-table td {
+    border: 1px solid #333333 !important;
+    padding: 5px 8px !important;
+    color: #000000 !important;
+    background: #FFFFFF !important;
+    font-weight: 700 !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+
+  th,
+  .tally-table th {
+    background-color: #F0F4F8 !important;
+    font-weight: 800 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
