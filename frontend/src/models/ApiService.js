@@ -2,15 +2,11 @@ import axios from "axios";
 import LocalData from "./LocalData";
 import toast from "react-hot-toast";
 
-export const API_URL = import.meta.env.VITE_API_URL
-  ? (import.meta.env.VITE_API_URL.endsWith('/api/v1')
-    ? import.meta.env.VITE_API_URL
-    : `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api/v1`)
-  : (import.meta.env.PROD
-  ? "https://pushti-enterprise.onrender.com/api/v1"
-  : "http://192.168.0.16:50000/api/v1");
-// export const API_URL = "http://10.215.78.41:50000/api/v1";
-// export const API_URL = "/api/v1";
+const rawApiUrl = import.meta.env.VITE_API_URL || "http://localhost:50000/api/v1";
+
+export const API_URL = rawApiUrl.endsWith('/api/v1')
+  ? rawApiUrl
+  : `${rawApiUrl.replace(/\/$/, '')}/api/v1`;
 
 let headers = {
   Api_Id: 222,
