@@ -122,9 +122,11 @@ const PaymentRegisterReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex items-center justify-between">
+      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <CreditCard className="w-5 h-5 text-amber-600" />
+          <div className="p-2 bg-amber-50 text-amber-700 rounded border border-amber-100 shrink-0">
+            <CreditCard className="w-5 h-5 text-amber-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Payment Register
@@ -135,7 +137,7 @@ const PaymentRegisterReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="text-xs font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded">
             Total Disbursed: {formatCurrency(data?.totalAmount)}
           </div>
@@ -172,7 +174,7 @@ const PaymentRegisterReport = () => {
       {/* Data Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[700px]">
             <thead>
               <tr>
                 <th className="w-10">#</th>

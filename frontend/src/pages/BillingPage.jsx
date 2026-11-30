@@ -39,19 +39,6 @@ const getInitialInvoices = () => {
   }
 };
 
-const getNextInvoiceNo = (invoices = []) => {
-  if (!invoices || invoices.length === 0) return 'INV-0001';
-  let maxNum = 0;
-  invoices.forEach(inv => {
-    const match = (inv.invoiceNo || '').match(/\d+/);
-    if (match) {
-      const num = parseInt(match[0], 10);
-      if (num > maxNum) maxNum = num;
-    }
-  });
-  return `INV-${String(maxNum + 1).padStart(4, '0')}`;
-};
-
 const BillingPage = () => {
   const { company } = useApp();
 
@@ -71,7 +58,9 @@ const BillingPage = () => {
     customerAddress: '',
     customerContact: '',
     date: formatInputDate(new Date()),
-    invoiceNo: 'INV-0001',
+    driverName: '',
+    vehicleNo: '',
+    driverNo: '',
     itemName: '',
     qty: '',
     unit: 'KG', // 'KG' or 'LTR'
@@ -90,16 +79,6 @@ const BillingPage = () => {
       console.error('Error saving billing data to localStorage:', err);
     }
   }, [invoices]);
-
-  // Set initial invoice number when records load
-  useEffect(() => {
-    if (!editingId && invoices.length > 0) {
-      setFormData(prev => ({
-        ...prev,
-        invoiceNo: getNextInvoiceNo(invoices)
-      }));
-    }
-  }, [invoices.length]);
 
   // Fetch Sundry Debtors
   useEffect(() => {
@@ -190,7 +169,9 @@ const BillingPage = () => {
       customerAddress: '',
       customerContact: '',
       date: formatInputDate(new Date()),
-      invoiceNo: getNextInvoiceNo(invoices),
+      driverName: '',
+      vehicleNo: '',
+      driverNo: '',
       itemName: '',
       qty: '',
       unit: 'KG',
@@ -207,11 +188,6 @@ const BillingPage = () => {
 
     if (!finalCustomer) {
       toast.error('Please select or enter Customer Name (Sundry Debtor)');
-      return;
-    }
-
-    if (!formData.invoiceNo.trim()) {
-      toast.error('Please enter Invoice Number');
       return;
     }
 
@@ -250,7 +226,9 @@ const BillingPage = () => {
               customerAddress: finalAddress,
               customerContact: finalContact,
               date: formData.date,
-              invoiceNo: formData.invoiceNo.trim(),
+              driverName: formData.driverName?.trim() || '',
+              vehicleNo: formData.vehicleNo?.trim() || '',
+              driverNo: formData.driverNo?.trim() || '',
               itemName: formData.itemName.trim(),
               qty: q,
               unit: formData.unit,
@@ -262,25 +240,18 @@ const BillingPage = () => {
             : item
         )
       );
-      toast.success(`Invoice ${formData.invoiceNo} updated successfully!`);
+      toast.success(`Bill for ${finalCustomer} updated successfully!`);
       resetForm();
     } else {
-      // Check duplicate invoice number
-      const duplicate = invoices.some(
-        inv => inv.invoiceNo.toLowerCase() === formData.invoiceNo.trim().toLowerCase()
-      );
-      if (duplicate) {
-        toast.error(`Invoice No "${formData.invoiceNo}" already exists! Please use a unique number.`);
-        return;
-      }
-
       const newInvoice = {
         id: Date.now().toString(),
         customerName: finalCustomer,
         customerAddress: finalAddress,
         customerContact: finalContact,
         date: formData.date,
-        invoiceNo: formData.invoiceNo.trim(),
+        driverName: formData.driverName?.trim() || '',
+        vehicleNo: formData.vehicleNo?.trim() || '',
+        driverNo: formData.driverNo?.trim() || '',
         itemName: formData.itemName.trim(),
         qty: q,
         unit: formData.unit,
@@ -292,16 +263,10 @@ const BillingPage = () => {
 
       const updated = [newInvoice, ...invoices];
       setInvoices(updated);
-      toast.success(`Invoice ${newInvoice.invoiceNo} added to Billing table!`);
+      toast.success(`Bill for ${finalCustomer} added to Billing table!`);
 
-      // Reset item inputs and auto-increment invoice number for next bill
-      setFormData(prev => ({
-        ...prev,
-        invoiceNo: getNextInvoiceNo(updated),
-        itemName: '',
-        qty: '',
-        rate: ''
-      }));
+      // Reset form
+      resetForm();
     }
   };
 
@@ -322,7 +287,9 @@ const BillingPage = () => {
         customerAddress: addr,
         customerContact: cont,
         date: item.date,
-        invoiceNo: item.invoiceNo,
+        driverName: item.driverName || '',
+        vehicleNo: item.vehicleNo || '',
+        driverNo: item.driverNo || '',
         itemName: item.itemName,
         qty: item.qty,
         unit: item.unit,
@@ -337,7 +304,9 @@ const BillingPage = () => {
         customerAddress: addr,
         customerContact: cont,
         date: item.date,
-        invoiceNo: item.invoiceNo,
+        driverName: item.driverName || '',
+        vehicleNo: item.vehicleNo || '',
+        driverNo: item.driverNo || '',
         itemName: item.itemName,
         qty: item.qty,
         unit: item.unit,
@@ -347,10 +316,10 @@ const BillingPage = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDelete = (id, invNo) => {
-    if (window.confirm(`Are you sure you want to delete Invoice "${invNo}"?`)) {
+  const handleDelete = (id, name) => {
+    if (window.confirm(`Are you sure you want to delete bill for "${name}"?`)) {
       setInvoices(prev => prev.filter(item => item.id !== id));
-      toast.success(`Invoice ${invNo} deleted`);
+      toast.success(`Bill deleted`);
       if (editingId === id) {
         resetForm();
       }
@@ -359,7 +328,7 @@ const BillingPage = () => {
 
   const handleClearAll = () => {
     if (invoices.length === 0) return;
-    if (window.confirm('Are you sure you want to delete ALL billing invoices? This action cannot be undone.')) {
+    if (window.confirm('Are you sure you want to delete ALL billing records? This action cannot be undone.')) {
       setInvoices([]);
       localStorage.removeItem(LOCAL_STORAGE_KEY);
       resetForm();
@@ -373,8 +342,10 @@ const BillingPage = () => {
     const term = searchTerm.toLowerCase();
     return invoices.filter(
       inv =>
-        (inv.invoiceNo || '').toLowerCase().includes(term) ||
         (inv.customerName || '').toLowerCase().includes(term) ||
+        (inv.driverName || '').toLowerCase().includes(term) ||
+        (inv.vehicleNo || '').toLowerCase().includes(term) ||
+        (inv.driverNo || '').toLowerCase().includes(term) ||
         (inv.itemName || '').toLowerCase().includes(term) ||
         (inv.date || '').includes(term)
     );
@@ -398,8 +369,10 @@ const BillingPage = () => {
     const rows = filteredInvoices.map((inv, idx) => ({
       '#': idx + 1,
       'Date': formatDate(inv.date),
-      'Invoice No': inv.invoiceNo,
       'Customer Name (Sundry Debtor)': inv.customerName,
+      'Vehicle No': inv.vehicleNo || '-',
+      'Driver Name': inv.driverName || '-',
+      'Driver Contact': inv.driverNo || '-',
       'Item Name': inv.itemName,
       'Qty Entered': inv.qty,
       'Unit': inv.unit,
@@ -412,8 +385,10 @@ const BillingPage = () => {
     rows.push({
       '#': '',
       'Date': '',
-      'Invoice No': '',
       'Customer Name (Sundry Debtor)': '',
+      'Vehicle No': '',
+      'Driver Name': '',
+      'Driver Contact': '',
       'Item Name': '',
       'Qty Entered': totalQty,
       'Unit': '',
@@ -423,7 +398,7 @@ const BillingPage = () => {
       'Amount (₹)': totalAmount
     });
 
-    exportToExcel(rows, 'Billing_Invoices_Report');
+    exportToExcel(rows, 'Billing_Records_Report');
   };
 
   // Export full table to PDF
@@ -432,12 +407,14 @@ const BillingPage = () => {
       toast.error('No billing records to export');
       return;
     }
-    const columns = ['#', 'Date', 'Invoice No', 'Customer Name', 'Item Name', 'Qty', 'Unit', 'Rate (₹)', 'Amount (₹)'];
+    const columns = ['#', 'Date', 'Customer Name', 'Vehicle No', 'Driver Name', 'Driver No', 'Item Name', 'Qty', 'Unit', 'Rate (₹)', 'Amount (₹)'];
     const rows = filteredInvoices.map((inv, idx) => [
       String(idx + 1),
       formatDate(inv.date),
-      inv.invoiceNo,
       inv.customerName,
+      inv.vehicleNo || '-',
+      inv.driverName || '-',
+      inv.driverNo || '-',
       inv.itemName,
       inv.unit === 'KG' ? `${inv.qty} (Eff: ${Number(inv.effectiveQty).toFixed(2)})` : String(inv.qty),
       inv.unit,
@@ -449,7 +426,7 @@ const BillingPage = () => {
       [
         {
           content: 'TOTAL BILLING AMOUNT:',
-          colSpan: 8,
+          colSpan: 10,
           styles: { halign: 'right', fontStyle: 'bold' }
         },
         {
@@ -460,7 +437,7 @@ const BillingPage = () => {
     ];
 
     exportToPDF({
-      title: 'Billing Invoices Summary Report',
+      title: 'Billing Summary Report',
       columns,
       rows,
       foot,
@@ -501,46 +478,56 @@ const BillingPage = () => {
       doc.setFont('helvetica', 'bold');
       doc.text('TAX INVOICE / BILL', 14, 41);
 
-      // Invoice Details Box
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Invoice No:', 14, 49);
-      doc.setFont('helvetica', 'normal');
-      doc.text(item.invoiceNo, 36, 49);
-
-      doc.setFont('helvetica', 'bold');
-      doc.text('Date:', 14, 55);
-      doc.setFont('helvetica', 'normal');
-      doc.text(formatDate(item.date), 36, 55);
-
-      // Customer Details
+      // Customer Details (LEFT SIDE)
       const debtor = debtors.find(d => d.name === item.customerName);
       const customerAddress = item.customerAddress || debtor?.address || '-';
       const customerContact = item.customerContact || debtor?.mobileNumber || debtor?.mobile || debtor?.phone || '-';
 
+      doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
-      doc.text('Customer:', 110, 49);
+      doc.text('Customer:', 14, 49);
       doc.setFont('helvetica', 'bold');
-      doc.text(item.customerName, 134, 49);
+      doc.text(item.customerName || '-', 35, 49);
 
       doc.setFont('helvetica', 'bold');
-      doc.text('Address:', 110, 55);
+      doc.text('Address:', 14, 55);
       doc.setFont('helvetica', 'normal');
-      const splitAddress = doc.splitTextToSize(customerAddress, 62);
-      doc.text(splitAddress, 134, 55);
+      const splitAddress = doc.splitTextToSize(customerAddress, 65);
+      doc.text(splitAddress, 35, 55);
 
       const contactY = 55 + (splitAddress.length * 4.5);
       doc.setFont('helvetica', 'bold');
-      doc.text('Contact No:', 110, contactY);
+      doc.text('Contact No:', 14, contactY);
       doc.setFont('helvetica', 'normal');
-      doc.text(customerContact, 134, contactY);
+      doc.text(customerContact, 35, contactY);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Date:', 14, contactY + 5.5);
+      doc.setFont('helvetica', 'normal');
+      doc.text(formatDate(item.date), 35, contactY + 5.5);
+
+      // Driver & Vehicle Details (RIGHT SIDE)
+      doc.setFont('helvetica', 'bold');
+      doc.text('Driver Name:', 120, 49);
+      doc.setFont('helvetica', 'normal');
+      doc.text(item.driverName || '-', 146, 49);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Vehicle No:', 120, 55);
+      doc.setFont('helvetica', 'bold');
+      doc.text(item.vehicleNo || '-', 146, 55);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Driver No:', 120, 61);
+      doc.setFont('helvetica', 'normal');
+      doc.text(item.driverNo || '-', 146, 61);
 
       const isKg = item.unit === 'KG';
       const calcNote = isKg
         ? `Formula: Qty (${item.qty} KG) ÷ 1.03 = ${Number(item.effectiveQty).toFixed(3)} KG × Rate Rs. ${item.rate}`
         : `Formula: Qty (${item.qty} LTR) × Rate Rs. ${item.rate}`;
 
-      const tableStartY = Math.max(contactY + 7, 65);
+      const tableStartY = Math.max(contactY + 13, 72);
 
       // Table
       doc.autoTable({
@@ -558,13 +545,13 @@ const BillingPage = () => {
         ],
         foot: [
           [
-            { content: 'TOTAL AMOUNT PAYABLE:', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: 'TOTAL AMOUNT PAYABLE:', colSpan: 5, styles: { halign: 'right', textColor: "black", fontStyle: 'bold' } },
             {
               content: `Rs. ${Number(item.amount).toLocaleString('en-IN', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
               })}`,
-              styles: { halign: 'right', fontStyle: 'bold', textColor: [13, 71, 161] }
+              styles: { halign: 'left', fontStyle: 'bold', textColor: [13, 71, 161] }
             }
           ]
         ],
@@ -607,8 +594,9 @@ const BillingPage = () => {
       doc.text('Authorized Signatory', 145, sigY);
       doc.line(143, sigY + 2, 185, sigY + 2);
 
-      doc.save(`${item.invoiceNo}_${item.customerName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
-      toast.success(`Invoice ${item.invoiceNo} PDF downloaded`);
+      const fileName = `Bill_${(item.customerName || 'Customer').replace(/[^a-zA-Z0-9]/g, '_')}_${(item.vehicleNo || 'Vehicle').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+      doc.save(fileName);
+      toast.success(`Bill PDF downloaded for ${item.customerName}`);
     } catch (err) {
       console.error('Error generating PDF:', err);
       toast.error('Failed to generate PDF');
@@ -678,15 +666,15 @@ const BillingPage = () => {
           </div>
           {editingId && (
             <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-              Editing: {formData.invoiceNo}
+              Editing: {formData.customerName || 'Bill'}
             </span>
           )}
         </div>
 
         <form onSubmit={handleSaveInvoice} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {/* Customer Name Dropdown (Sundry Debtors) */}
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1 flex items-center justify-between">
                 <span>Customer Name (Sundry Debtors) *</span>
                 {loadingDebtors && <span className="text-[10px] text-sky-600 font-normal">Loading debtors...</span>}
@@ -703,13 +691,13 @@ const BillingPage = () => {
                     <option value="">-- Select Sundry Debtor (Customer) --</option>
                     {debtors.map(d => (
                       <option key={d._id || d.name} value={d.name}>
-                        {d.name} {d.mobileNumber || d.mobile ? `(${d.mobileNumber || d.mobile})` : ''}
+                        {d.name}
                       </option>
                     ))}
                     <option value="__custom__">+ Enter Custom Customer Name</option>
                   </select>
                   {formData.customerName && (
-                    <div className="text-[10px] text-gray-500 flex items-center gap-2 mt-0.5 font-medium">
+                    <div className="text-[10px] text-gray-500 flex flex-wrap items-center gap-2 mt-0.5 font-medium">
                       <span>Address: {formData.customerAddress || '-'}</span>
                       <span>|</span>
                       <span>Contact: {formData.customerContact || '-'}</span>
@@ -731,7 +719,7 @@ const BillingPage = () => {
                     <button
                       type="button"
                       onClick={() => setIsCustomCustomer(false)}
-                      className="text-xs px-2 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 whitespace-nowrap"
+                      className="text-xs px-2 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 whitespace-nowrap cursor-pointer"
                       title="Switch back to debtors list"
                     >
                       Select List
@@ -769,24 +757,53 @@ const BillingPage = () => {
                 name="date"
                 value={formData.date}
                 onChange={handleInputChange}
-                className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
+                className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none cursor-pointer"
                 required
               />
             </div>
 
-            {/* Invoice No */}
+            {/* Driver Name */}
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
-                Invoice No *
+                Driver Name
               </label>
               <input
                 type="text"
-                name="invoiceNo"
-                placeholder="e.g. INV-0001"
-                value={formData.invoiceNo}
+                name="driverName"
+                placeholder="e.g. Ramesh Kumar"
+                value={formData.driverName}
                 onChange={handleInputChange}
-                className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-bold text-[#0D47A1] focus:border-[#1976D2] focus:outline-none"
-                required
+                className="w-full text-xs p-2 border border-gray-300 rounded font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
+              />
+            </div>
+
+            {/* Vehicle No */}
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
+                Vehicle No
+              </label>
+              <input
+                type="text"
+                name="vehicleNo"
+                placeholder="e.g. GJ-01-AB-1234"
+                value={formData.vehicleNo}
+                onChange={handleInputChange}
+                className="w-full text-xs p-2 border border-gray-300 rounded font-mono uppercase font-bold text-[#0D47A1] focus:border-[#1976D2] focus:outline-none"
+              />
+            </div>
+
+            {/* Driver No */}
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
+                Driver Contact / No
+              </label>
+              <input
+                type="text"
+                name="driverNo"
+                placeholder="e.g. 9876543210"
+                value={formData.driverNo}
+                onChange={handleInputChange}
+                className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
               />
             </div>
 
@@ -840,7 +857,7 @@ const BillingPage = () => {
               </select>
             </div>
 
-            {/* Rate */}
+            {/* Rate (₹) */}
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
                 Rate (₹) *
@@ -850,7 +867,7 @@ const BillingPage = () => {
                 step="any"
                 min="0.01"
                 name="rate"
-                placeholder="e.g. 50"
+                placeholder="e.g. 55"
                 value={formData.rate}
                 onChange={handleInputChange}
                 className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-bold text-gray-900 focus:border-[#1976D2] focus:outline-none"
@@ -883,8 +900,8 @@ const BillingPage = () => {
               </div>
             </div>
 
-            <div className="flex items-center space-x-4">
-              <div className="text-right">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-gray-100">
+              <div className="text-left sm:text-right">
                 <span className="text-[10px] font-bold uppercase text-gray-500 block">Calculated Amount</span>
                 <span className="font-mono text-lg font-black text-[#0D47A1]">
                   {formatCurrency(calculation.amount)}
@@ -894,7 +911,7 @@ const BillingPage = () => {
               <div className="flex items-center space-x-2">
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-xs shadow flex items-center space-x-1.5 transition-colors"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-xs shadow flex items-center space-x-1.5 transition-colors cursor-pointer"
                 >
                   {editingId ? <Check className="w-4 h-4" /> : <PlusCircle className="w-4 h-4" />}
                   <span>{editingId ? 'Update Bill' : 'Add Bill'}</span>
@@ -903,7 +920,7 @@ const BillingPage = () => {
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded font-semibold text-xs border border-gray-300 flex items-center space-x-1 transition-colors"
+                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded font-semibold text-xs border border-gray-300 flex items-center space-x-1 transition-colors cursor-pointer"
                   title="Reset form"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -924,7 +941,7 @@ const BillingPage = () => {
               <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
               <input
                 type="text"
-                placeholder="Search by invoice no, customer, item..."
+                placeholder="Search by customer, vehicle, driver, item..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 className="w-full text-xs pl-8 pr-3 py-1.5 border border-gray-300 rounded focus:border-[#1976D2] focus:outline-none bg-white"
@@ -955,18 +972,20 @@ const BillingPage = () => {
 
         {/* Data Table */}
         <div className="overflow-x-auto">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[950px]">
             <thead>
               <tr>
                 <th className="w-10 text-center">#</th>
-                <th className="w-28 text-center">Date</th>
-                <th className="w-28 text-center">Invoice No</th>
-                <th className="text-left">Customer Name</th>
-                <th className="text-left">Item Name</th>
-                <th className="w-28 text-right">QTY & Unit</th>
-                <th className="w-24 text-right">Rate (₹)</th>
-                <th className="w-32 text-right">Amount (₹)</th>
-                <th className="w-36 text-center no-print">Action</th>
+                <th className="w-24 text-center">Date</th>
+                <th className="text-left min-w-[150px]">Customer Name</th>
+                <th className="w-28 text-center font-mono">Vehicle No</th>
+                <th className="w-32 text-left">Driver Name</th>
+                <th className="w-28 text-center font-mono">Driver No</th>
+                <th className="text-left min-w-[130px]">Item Name</th>
+                <th className="w-24 text-right">QTY & Unit</th>
+                <th className="w-20 text-right">Rate (₹)</th>
+                <th className="w-28 text-right">Amount (₹)</th>
+                <th className="w-32 text-center no-print">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -977,22 +996,30 @@ const BillingPage = () => {
                     <td className="text-center font-mono text-gray-700 whitespace-nowrap">
                       {formatDate(inv.date)}
                     </td>
-                    <td className="text-center font-mono font-bold text-[#0D47A1] whitespace-nowrap">
-                      {inv.invoiceNo}
-                    </td>
                     <td>
                       <div className="font-bold text-gray-900">{inv.customerName}</div>
+                      {(inv.customerContact || inv.customerAddress) && (
+                        <div className="text-[10px] text-gray-500">
+                          {inv.customerContact && <span>{inv.customerContact}</span>}
+                          {inv.customerContact && inv.customerAddress && <span> • </span>}
+                          {inv.customerAddress && <span>{inv.customerAddress}</span>}
+                        </div>
+                      )}
+                    </td>
+                    <td className="text-center font-mono font-bold text-[#0D47A1] uppercase whitespace-nowrap">
+                      {inv.vehicleNo || '-'}
+                    </td>
+                    <td className="font-medium text-gray-900 whitespace-nowrap">
+                      {inv.driverName || '-'}
+                    </td>
+                    <td className="text-center font-mono text-gray-700 whitespace-nowrap">
+                      {inv.driverNo || '-'}
                     </td>
                     <td className="font-medium text-gray-800">{inv.itemName}</td>
                     <td className="text-right font-mono">
                       <span className="font-bold text-gray-900">
                         {inv.qty} {inv.unit}
                       </span>
-                      {/* {inv.unit === 'KG' && (
-                        <div className="text-[10px] text-gray-500 italic">
-                          Eff: {Number(inv.effectiveQty).toFixed(2)} KG
-                        </div>
-                      )} */}
                     </td>
                     <td className="text-right font-mono text-gray-800">
                       {Number(inv.rate).toFixed(2)}
@@ -1015,7 +1042,7 @@ const BillingPage = () => {
                         <button
                           onClick={() => setPrintInvoice(inv)}
                           className="p-1 text-indigo-700 hover:bg-indigo-100 rounded transition-colors"
-                          title="Print Invoice"
+                          title="Print Bill"
                         >
                           <Printer className="w-3.5 h-3.5" />
                         </button>
@@ -1024,14 +1051,14 @@ const BillingPage = () => {
                         <button
                           onClick={() => handleDownloadSingleInvoicePDF(inv)}
                           className="p-1 text-emerald-700 hover:bg-emerald-100 rounded transition-colors"
-                          title="Download Invoice PDF"
+                          title="Download Bill PDF"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Delete Button */}
                         <button
-                          onClick={() => handleDelete(inv.id, inv.invoiceNo)}
+                          onClick={() => handleDelete(inv.id, inv.customerName)}
                           className="p-1 text-rose-700 hover:bg-rose-100 rounded transition-colors"
                           title="Delete Bill"
                         >
@@ -1043,7 +1070,7 @@ const BillingPage = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="9" className="text-center py-8 text-gray-400">
+                  <td colSpan="11" className="text-center py-8 text-gray-400">
                     <Receipt className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                     <p className="font-semibold text-gray-600">No Billing Invoices Added Yet</p>
                     <p className="text-xs text-gray-400 mt-1">
@@ -1057,7 +1084,7 @@ const BillingPage = () => {
             {filteredInvoices.length > 0 && (
               <tfoot>
                 <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
-                  <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700 whitespace-nowrap">
+                  <td colSpan="7" className="p-2.5 text-right uppercase text-gray-700 whitespace-nowrap">
                     Total Billing Summary ({filteredInvoices.length} Bills):
                   </td>
                   <td className="p-2.5 text-right font-mono text-gray-800 whitespace-nowrap">

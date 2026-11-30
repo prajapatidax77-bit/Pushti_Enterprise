@@ -72,9 +72,11 @@ const TrialBalanceReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <Scale className="w-5 h-5 text-indigo-600" />
+          <div className="p-2 bg-indigo-50 text-indigo-700 rounded border border-indigo-100 shrink-0">
+            <Scale className="w-5 h-5 text-indigo-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Trial Balance Statement
@@ -85,7 +87,7 @@ const TrialBalanceReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center space-x-1.5 text-xs bg-gray-50 border border-gray-300 px-2.5 py-1 rounded">
             <Calendar className="w-3.5 h-3.5 text-indigo-600" />
             <span className="font-semibold text-gray-700">As of Date:</span>
@@ -99,21 +101,21 @@ const TrialBalanceReport = () => {
 
           <button
             onClick={() => window.print()}
-            className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print</span>
           </button>
           <button
             onClick={handleExportPDF}
-            className="border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>PDF</span>
           </button>
           <button
             onClick={handleExportExcel}
-            className="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel</span>
@@ -122,7 +124,7 @@ const TrialBalanceReport = () => {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+      <div className="bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-mono">
         <div className="flex items-center space-x-4">
           <div>
             <span className="text-gray-500 text-[10px] uppercase font-sans block">Total Debit Balances</span>
@@ -151,7 +153,7 @@ const TrialBalanceReport = () => {
       {/* Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[700px]">
             <thead>
               <tr>
                 <th className="w-10">#</th>

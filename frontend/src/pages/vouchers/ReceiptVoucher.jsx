@@ -266,7 +266,7 @@ const ReceiptVoucher = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-4">
       {editId && (
-        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex items-center justify-between text-xs text-amber-900">
+        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-900">
           <div className="flex items-center space-x-2">
             <span className="bg-amber-600 text-white font-bold px-2 py-0.5 rounded text-[10px] uppercase">EDIT MODE</span>
             <span>Updating Voucher <strong className="font-mono text-blue-900">{voucherNumber}</strong>. Saving will reverse previous ledger balances and update all accounts.</span>
@@ -274,7 +274,7 @@ const ReceiptVoucher = () => {
           <button
             type="button"
             onClick={() => navigate('/vouchers/receipt')}
-            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm"
+            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm self-start sm:self-auto cursor-pointer"
           >
             Cancel Edit
           </button>
@@ -283,7 +283,7 @@ const ReceiptVoucher = () => {
       {/* Voucher Container - Light Cream Theme (Identical to Payment Voucher) */}
       <div className="bg-[#FFFDF0] border-2 border-[#FFF1B8] rounded-lg shadow-md overflow-hidden">
         {/* Top Header Card */}
-        <div className="bg-[#FFFBEA] border-b border-[#FFF1B8] px-6 py-3 flex items-center justify-between">
+        <div className="bg-[#FFFBEA] border-b border-[#FFF1B8] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center space-x-3">
             <div className="bg-[#1976D2] text-white font-bold px-3 py-1 rounded text-sm tracking-wider uppercase font-mono shadow-sm">
               RECEIPT VOUCHER [F6]
@@ -291,7 +291,7 @@ const ReceiptVoucher = () => {
             <span className="text-xs text-amber-800 font-medium">Cash / Bank Inflow & Collection Mode</span>
           </div>
 
-          <div className="flex items-center space-x-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
             <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#FFF1B8] font-mono">
               <span className="text-gray-500 font-semibold">Voucher No:</span>
               <span className="font-bold text-[#0D47A1]">{voucherNumber || 'RCT-0001'}</span>
@@ -309,7 +309,7 @@ const ReceiptVoucher = () => {
         </div>
 
         {/* Voucher Form */}
-        <form onSubmit={handleSave} className="p-6 space-y-5 text-xs">
+        <form onSubmit={handleSave} className="p-3 sm:p-6 space-y-4 sm:space-y-5 text-xs">
           {/* Account (Cash / Bank) Section */}
           <div className="bg-white p-4 rounded border border-[#FFF1B8] shadow-sm space-y-2">
             <div className="flex items-center justify-between">
@@ -565,20 +565,20 @@ const ReceiptVoucher = () => {
           </div>
 
           {/* Buttons */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => navigate('/reports/receipt-register')}
-              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
             >
               View Receipt Register
             </button>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
               >
                 Cancel [Esc]
               </button>
@@ -586,7 +586,7 @@ const ReceiptVoucher = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex items-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider"
+                className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
               >
                 <Save className="w-4 h-4" />
                 <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Receipt' : 'Save Receipt [Ctrl+A]')}</span>

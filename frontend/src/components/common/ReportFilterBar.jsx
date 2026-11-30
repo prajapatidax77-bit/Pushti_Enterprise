@@ -48,11 +48,11 @@ const ReportFilterBar = ({
 
   return (
     <div className="no-print bg-white p-3 rounded border border-[#D6D6D6] shadow-sm mb-4 select-none space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         {/* Date Filter & Presets */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center space-x-1.5 text-xs">
-            <Calendar className="w-3.5 h-3.5 text-sky-600" />
+            <Calendar className="w-3.5 h-3.5 text-sky-600 shrink-0" />
             <span className="font-semibold text-gray-700">From:</span>
             <input
               type="date"
@@ -96,7 +96,7 @@ const ReportFilterBar = ({
 
           <button
             onClick={onApplyFilter}
-            className="flex items-center space-x-1 bg-[#1976D2] hover:bg-[#0D47A1] text-white px-3 py-1 rounded text-xs font-semibold shadow-sm"
+            className="flex items-center space-x-1 bg-[#1976D2] hover:bg-[#0D47A1] text-white px-3 py-1 rounded text-xs font-semibold shadow-sm cursor-pointer"
           >
             <Filter className="w-3 h-3" />
             <span>Filter</span>
@@ -105,7 +105,7 @@ const ReportFilterBar = ({
           {onReset && (
             <button
               onClick={onReset}
-              className="p-1 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+              className="p-1 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
               title="Reset Filters"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -114,11 +114,11 @@ const ReportFilterBar = ({
         </div>
 
         {/* Action Buttons: Print, PDF, Excel */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           {onPrint && (
             <button
               onClick={onPrint}
-              className="flex items-center space-x-1 border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm"
+              className="flex items-center space-x-1 border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-gray-600" />
               <span>Print</span>
@@ -128,7 +128,7 @@ const ReportFilterBar = ({
           {onExportPDF && (
             <button
               onClick={onExportPDF}
-              className="flex items-center space-x-1 border border-rose-200 hover:border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm"
+              className="flex items-center space-x-1 border border-rose-200 hover:border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-rose-600" />
               <span>PDF Export</span>
@@ -138,7 +138,7 @@ const ReportFilterBar = ({
           {onExportExcel && (
             <button
               onClick={onExportExcel}
-              className="flex items-center space-x-1 border border-emerald-200 hover:border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm"
+              className="flex items-center space-x-1 border border-emerald-200 hover:border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-medium shadow-sm cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
               <span>Excel Export</span>
@@ -148,9 +148,9 @@ const ReportFilterBar = ({
       </div>
 
       {/* Row 2: Search & Party Filter */}
-      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-100 text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-gray-100 text-xs">
         {setSearch && (
-          <div className="flex-1 min-w-[200px] relative">
+          <div className="flex-1 min-w-[200px] w-full relative">
             <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2" />
             <input
               type="text"
@@ -163,12 +163,12 @@ const ReportFilterBar = ({
         )}
 
         {showPartyFilter && setSelectedParty && (
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold text-gray-700">{partyLabel}:</span>
+          <div className="flex items-center space-x-2 w-full sm:w-auto">
+            <span className="font-semibold text-gray-700 whitespace-nowrap">{partyLabel}:</span>
             <select
               value={selectedParty || ''}
               onChange={(e) => setSelectedParty(e.target.value)}
-              className="border border-[#D6D6D6] rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#1976D2] bg-white min-w-[180px]"
+              className="border border-[#D6D6D6] rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#1976D2] bg-white w-full sm:w-auto min-w-[180px]"
             >
               <option value="">All Parties</option>
               {partyOptions.map((p) => (

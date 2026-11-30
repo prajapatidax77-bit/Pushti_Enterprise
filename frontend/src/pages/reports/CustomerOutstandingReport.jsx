@@ -105,9 +105,11 @@ const CustomerOutstandingReport = () => {
   return (
     <div className="space-y-4">
       {/* Title & Action Buttons */}
-      <div className="no-print print:hidden bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print print:hidden bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <AlertCircle className="w-5 h-5 text-indigo-600" />
+          <div className="p-2 bg-indigo-50 text-indigo-700 rounded border border-indigo-100 shrink-0">
+            <AlertCircle className="w-5 h-5 text-indigo-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Customer Outstanding &bull; Accounts Receivable
@@ -118,24 +120,24 @@ const CustomerOutstandingReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => window.print()}
-            className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print</span>
           </button>
           <button
             onClick={handleExportPDF}
-            className="border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>PDF</span>
           </button>
           <button
             onClick={handleExportExcel}
-            className="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1"
+            className="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded text-xs font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel</span>
@@ -272,7 +274,7 @@ const CustomerOutstandingReport = () => {
       {/* Data Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[700px]">
             <thead>
               <tr>
                 <th className="w-10">#</th>

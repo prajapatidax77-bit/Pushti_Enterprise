@@ -255,7 +255,7 @@ const SalesVoucher = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       {editId && (
-        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex items-center justify-between text-xs text-amber-900">
+        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-900">
           <div className="flex items-center space-x-2">
             <span className="bg-amber-600 text-white font-bold px-2 py-0.5 rounded text-[10px] uppercase">EDIT MODE</span>
             <span>Updating Voucher <strong className="font-mono text-blue-900">{voucherNumber}</strong>. Saving will reverse previous ledger balances and update all accounts.</span>
@@ -263,7 +263,7 @@ const SalesVoucher = () => {
           <button
             type="button"
             onClick={() => navigate('/vouchers/sales')}
-            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm"
+            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm self-start sm:self-auto cursor-pointer"
           >
             Cancel Edit
           </button>
@@ -272,7 +272,7 @@ const SalesVoucher = () => {
       {/* Voucher Container - Light Green Theme */}
       <div className="bg-[#F2F9F4] border-2 border-[#C8E6C9] rounded-lg shadow-md overflow-hidden">
         {/* Top Header Card */}
-        <div className="bg-[#E8F5E9] border-b border-[#C8E6C9] px-6 py-3 flex items-center justify-between">
+        <div className="bg-[#E8F5E9] border-b border-[#C8E6C9] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center space-x-3">
             <div className="bg-[#1976D2] text-white font-bold px-3 py-1 rounded text-sm tracking-wider uppercase font-mono shadow-sm">
               SALES VOUCHER [F8]
@@ -280,7 +280,7 @@ const SalesVoucher = () => {
             <span className="text-xs text-gray-500 font-medium">Double-Entry Billing & Revenue Mode</span>
           </div>
 
-          <div className="flex items-center space-x-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
             <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#C8E6C9] font-mono">
               <span className="text-gray-500 font-semibold">Voucher / Bill No:</span>
               <span className="font-bold text-[#0D47A1]">{voucherNumber || 'SAL-0001'}</span>
@@ -298,7 +298,7 @@ const SalesVoucher = () => {
         </div>
 
         {/* Voucher Form */}
-        <form onSubmit={handleSave} className="p-6 space-y-4 text-xs">
+        <form onSubmit={handleSave} className="p-3 sm:p-6 space-y-4 text-xs">
           {/* Party A/c Name & Balance */}
           <div className="bg-white p-4 rounded border border-[#C8E6C9] shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 space-y-1">
@@ -363,8 +363,8 @@ const SalesVoucher = () => {
           </div>
 
           {/* Particulars & Debit/Credit Table */}
-          <div className="bg-white rounded border border-[#C8E6C9] overflow-hidden shadow-sm">
-            <table className="w-full border-collapse text-xs">
+          <div className="bg-white rounded border border-[#C8E6C9] overflow-x-auto shadow-sm">
+            <table className="w-full border-collapse text-xs min-w-[650px]">
               <thead>
                 <tr className="bg-[#E8F5E9] text-[#0D47A1] border-b border-[#C8E6C9]">
                   <th className="p-2.5 text-left w-10">#</th>
@@ -511,11 +511,11 @@ const SalesVoucher = () => {
             </table>
 
             {/* Add Row Button */}
-            <div className="p-2 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs">
+            <div className="p-2.5 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="flex items-center space-x-1 text-[#1976D2] hover:text-[#0D47A1] font-semibold px-2 py-1 rounded hover:bg-sky-50"
+                className="flex items-center space-x-1 text-[#1976D2] hover:text-[#0D47A1] font-semibold px-2 py-1 rounded hover:bg-sky-50 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Particulars Line</span>
@@ -543,20 +543,20 @@ const SalesVoucher = () => {
           </div>
 
           {/* Action Buttons Toolbar */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => navigate('/reports/sales-register')}
-              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
             >
               View Sales Register
             </button>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
               >
                 Cancel [Esc]
               </button>
@@ -564,7 +564,7 @@ const SalesVoucher = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex items-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider"
+                className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
               >
                 <Save className="w-4 h-4" />
                 <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Voucher' : 'Save Voucher [Ctrl+A]')}</span>

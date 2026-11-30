@@ -122,9 +122,11 @@ const DayBookReport = () => {
   return (
     <div className="space-y-4">
       {/* Page Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex items-center justify-between">
+      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <ClipboardList className="w-5 h-5 text-blue-600" />
+          <div className="p-2 bg-blue-50 text-blue-700 rounded border border-blue-100 shrink-0">
+            <ClipboardList className="w-5 h-5 text-blue-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Day Book Report
@@ -135,8 +137,8 @@ const DayBookReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 text-xs">
-          <span className="font-semibold text-gray-700">Filter by Type:</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-gray-700 whitespace-nowrap">Filter by Type:</span>
           <select
             value={voucherType}
             onChange={(e) => setVoucherType(e.target.value)}
@@ -175,7 +177,7 @@ const DayBookReport = () => {
       {/* Report Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[700px]">
             <thead>
               <tr>
                 <th className="w-10">#</th>

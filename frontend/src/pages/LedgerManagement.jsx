@@ -207,9 +207,11 @@ const LedgerManagement = () => {
   return (
     <div className="space-y-4">
       {/* Title & Toolbar */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <BookOpen className="w-5 h-5 text-purple-600" />
+          <div className="p-2 bg-purple-50 text-purple-700 rounded border border-purple-100 shrink-0">
+            <BookOpen className="w-5 h-5 text-purple-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Ledger Master &bull; Chart of Accounts
@@ -220,10 +222,10 @@ const LedgerManagement = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleExport}
-            className="flex items-center space-x-1 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded text-xs font-semibold shadow-sm"
+            className="flex items-center space-x-1 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded text-xs font-semibold shadow-sm cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Export Excel</span>
@@ -231,7 +233,7 @@ const LedgerManagement = () => {
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center space-x-1 bg-[#1976D2] hover:bg-[#0D47A1] text-white px-3 py-1.5 rounded text-xs font-semibold shadow-sm"
+            className="flex items-center space-x-1 bg-[#1976D2] hover:bg-[#0D47A1] text-white px-3 py-1.5 rounded text-xs font-semibold shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Create Ledger [Alt+A]</span>
@@ -240,9 +242,9 @@ const LedgerManagement = () => {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-1 items-center gap-3 max-w-xl">
-          <div className="flex-1 relative">
+      <div className="bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2.5 w-full max-w-xl">
+          <div className="flex-1 relative w-full">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
             <input
               type="text"
@@ -253,12 +255,12 @@ const LedgerManagement = () => {
             />
           </div>
 
-          <div className="flex items-center space-x-1.5 text-xs">
-            <FolderTree className="w-4 h-4 text-gray-500" />
+          <div className="flex items-center space-x-1.5 text-xs w-full sm:w-auto">
+            <FolderTree className="w-4 h-4 text-gray-500 shrink-0" />
             <select
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
-              className="border border-[#D6D6D6] rounded px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1976D2] bg-white min-w-[200px]"
+              className="border border-[#D6D6D6] rounded px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1976D2] bg-white w-full sm:w-auto min-w-[200px]"
             >
               <option value="">All Account Groups</option>
               {
@@ -284,7 +286,7 @@ const LedgerManagement = () => {
       {/* Ledgers Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[700px]">
             <thead>
               <tr>
                 <th className="w-10">#</th>

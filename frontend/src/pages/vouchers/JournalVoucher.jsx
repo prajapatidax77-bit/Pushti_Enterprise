@@ -174,7 +174,7 @@ const JournalVoucher = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       {editId && (
-        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex items-center justify-between text-xs text-amber-900">
+        <div className="bg-amber-50 border border-amber-300 p-3 rounded-lg shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-900">
           <div className="flex items-center space-x-2">
             <span className="bg-amber-600 text-white font-bold px-2 py-0.5 rounded text-[10px] uppercase">EDIT MODE</span>
             <span>Updating Voucher <strong className="font-mono text-blue-900">{voucherNumber}</strong>. Saving will reverse previous ledger balances and update all accounts.</span>
@@ -182,7 +182,7 @@ const JournalVoucher = () => {
           <button
             type="button"
             onClick={() => navigate('/vouchers/journal')}
-            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm"
+            className="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1 rounded shadow-sm self-start sm:self-auto cursor-pointer"
           >
             Cancel Edit
           </button>
@@ -191,7 +191,7 @@ const JournalVoucher = () => {
       {/* Traditional Accounting Table Layout */}
       <div className="bg-[#FFFFFF] border-2 border-[#D6D6D6] rounded-lg shadow-md overflow-hidden">
         {/* Header Bar */}
-        <div className="bg-[#F8F9FA] border-b border-[#D6D6D6] px-6 py-3 flex items-center justify-between">
+        <div className="bg-[#F8F9FA] border-b border-[#D6D6D6] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center space-x-3">
             <div className="bg-[#1976D2] text-white font-bold px-3 py-1 rounded text-sm tracking-wider uppercase font-mono shadow-sm">
               JOURNAL VOUCHER [F7]
@@ -199,7 +199,7 @@ const JournalVoucher = () => {
             <span className="text-xs text-gray-500 font-medium">Traditional Double-Entry Adjustment Mode</span>
           </div>
 
-          <div className="flex items-center space-x-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
             <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#D6D6D6] font-mono">
               <span className="text-gray-500 font-semibold">Voucher No:</span>
               <span className="font-bold text-[#0D47A1]">{voucherNumber || 'JRN-0001'}</span>
@@ -217,10 +217,10 @@ const JournalVoucher = () => {
         </div>
 
         {/* Voucher Form */}
-        <form onSubmit={handleSave} className="p-6 space-y-4 text-xs">
+        <form onSubmit={handleSave} className="p-3 sm:p-6 space-y-4 text-xs">
           {/* Traditional Accounting Grid */}
-          <div className="border border-[#D6D6D6] rounded overflow-hidden shadow-sm">
-            <table className="w-full border-collapse text-xs">
+          <div className="border border-[#D6D6D6] rounded overflow-x-auto shadow-sm">
+            <table className="w-full border-collapse text-xs min-w-[650px]">
               <thead>
                 <tr className="bg-[#E8EEF5] text-[#0D47A1] border-b border-[#D6D6D6]">
                   <th className="p-2.5 text-center w-20">Dr / Cr</th>
@@ -403,20 +403,20 @@ const JournalVoucher = () => {
           </div>
 
           {/* Action Buttons Toolbar */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => navigate('/reports/journal-register')}
-              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
             >
               View Journal Register
             </button>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
               <button
                 type="button"
                 onClick={() => navigate('/reports/journal-register')}
-                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold"
+                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
               >
                 Cancel [Esc]
               </button>
@@ -424,7 +424,7 @@ const JournalVoucher = () => {
               <button
                 type="submit"
                 disabled={loading || !isBalanced}
-                className={`flex items-center space-x-1.5 px-6 py-2 rounded text-xs font-bold shadow-md uppercase tracking-wider text-white ${isBalanced && !loading ? 'bg-[#1976D2] hover:bg-[#0D47A1]' : 'bg-gray-400 cursor-not-allowed'
+                className={`flex items-center justify-center space-x-1.5 px-6 py-2 rounded text-xs font-bold shadow-md uppercase tracking-wider text-white cursor-pointer flex-1 sm:flex-none text-center ${isBalanced && !loading ? 'bg-[#1976D2] hover:bg-[#0D47A1]' : 'bg-gray-400 cursor-not-allowed'
                   }`}
               >
                 <Save className="w-4 h-4" />

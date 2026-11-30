@@ -120,7 +120,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6">
       {/* Title & Quick Refresh */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded border border-[#D6D6D6] shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded border border-[#D6D6D6] shadow-sm">
         <div>
           <h1 className="text-base font-bold text-[#0D47A1] tracking-wide uppercase">
             Gateway of Tally &bull; Accounting Dashboard
@@ -133,7 +133,7 @@ const Dashboard = () => {
         <div className="flex items-center space-x-2">
           <button
             onClick={fetchDashboardData}
-            className="flex items-center space-x-1 border border-gray-300 hover:bg-gray-100 text-gray-700 px-3 py-1.5 rounded text-xs font-semibold"
+            className="flex items-center space-x-1 border border-gray-300 hover:bg-gray-100 text-gray-700 px-3 py-1.5 rounded text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Refresh</span>
@@ -216,7 +216,7 @@ const Dashboard = () => {
 
       {/* Recent Transactions Table */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
-        <div className="px-4 py-3 bg-[#F8F9FA] border-b border-[#D6D6D6] flex items-center justify-between">
+        <div className="px-4 py-3 bg-[#F8F9FA] border-b border-[#D6D6D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div className="flex items-center space-x-2">
             <FileText className="w-4 h-4 text-[#1976D2]" />
             <span className="font-bold text-xs text-[#0D47A1] uppercase tracking-wider">
@@ -225,7 +225,7 @@ const Dashboard = () => {
           </div>
           <button
             onClick={() => navigate('/reports/day-book')}
-            className="text-xs font-semibold text-[#1976D2] hover:underline flex items-center space-x-1"
+            className="text-xs font-semibold text-[#1976D2] hover:underline flex items-center space-x-1 cursor-pointer"
           >
             <span>View Complete Day Book</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -233,7 +233,7 @@ const Dashboard = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="tally-table">
+          <table className="tally-table w-full min-w-[650px]">
             <thead>
               <tr>
                 <th className="w-24">Date</th>

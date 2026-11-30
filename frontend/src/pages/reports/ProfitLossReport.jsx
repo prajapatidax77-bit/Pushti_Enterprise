@@ -68,9 +68,11 @@ const ProfitLossReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex items-center justify-between">
+      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <TrendingUp className="w-5 h-5 text-emerald-600" />
+          <div className="p-2 bg-emerald-50 text-emerald-700 rounded border border-emerald-100 shrink-0">
+            <TrendingUp className="w-5 h-5 text-emerald-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Trading and Profit & Loss Statement
@@ -81,7 +83,7 @@ const ProfitLossReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono">
           <div className="bg-blue-50 border border-blue-200 px-3 py-1 rounded">
             <span className="text-gray-600">Gross Profit: </span>
             <span className="font-bold text-blue-900">{formatCurrency(data?.grossProfit)}</span>
@@ -112,12 +114,13 @@ const ProfitLossReport = () => {
           <span>Calculating Profit & Loss Statement...</span>
         </div>
       ) : (
-        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden text-xs">
-          {/* Header */}
-          <div className="grid grid-cols-2 bg-[#E8EEF5] border-b border-[#D6D6D6] font-bold text-[#0D47A1]">
-            <div className="p-2.5 border-r border-[#D6D6D6]">Particulars (Expenses / Debits)</div>
-            <div className="p-2.5">Particulars (Incomes / Credits)</div>
-          </div>
+        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-x-auto text-xs">
+          <div className="min-w-[760px]">
+            {/* Header */}
+            <div className="grid grid-cols-2 bg-[#E8EEF5] border-b border-[#D6D6D6] font-bold text-[#0D47A1]">
+              <div className="p-2.5 border-r border-[#D6D6D6]">Particulars (Expenses / Debits)</div>
+              <div className="p-2.5">Particulars (Incomes / Credits)</div>
+            </div>
 
           {/* Section 1: Trading Account */}
           <div className="grid grid-cols-2 divide-x divide-[#D6D6D6] border-b-2 border-gray-400">
@@ -248,6 +251,7 @@ const ProfitLossReport = () => {
             </div>
           </div>
         </div>
+      </div>
       )}
     </div>
   );

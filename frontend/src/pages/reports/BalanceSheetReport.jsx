@@ -77,9 +77,11 @@ const BalanceSheetReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <Landmark className="w-5 h-5 text-blue-700" />
+          <div className="p-2 bg-blue-50 text-blue-700 rounded border border-blue-100 shrink-0">
+            <Landmark className="w-5 h-5 text-blue-700" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Balance Sheet Statement
@@ -90,7 +92,7 @@ const BalanceSheetReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono">
           <div className="bg-blue-50 border border-blue-200 px-3 py-1 rounded">
             <span className="text-gray-600">Total Liabilities: </span>
             <span className="font-bold text-blue-900">{formatCurrency(data?.liabilities?.total)}</span>
@@ -127,12 +129,13 @@ const BalanceSheetReport = () => {
           <span>Generating Balance Sheet...</span>
         </div>
       ) : (
-        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden text-xs">
-          {/* Header */}
-          <div className="grid grid-cols-2 bg-[#E8EEF5] border-b border-[#D6D6D6] font-bold text-[#0D47A1]">
-            <div className="p-2.5 border-r border-[#D6D6D6]">Liabilities & Capital (₹)</div>
-            <div className="p-2.5">Assets (Fixed & Current) (₹)</div>
-          </div>
+        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-x-auto text-xs">
+          <div className="min-w-[760px]">
+            {/* Header */}
+            <div className="grid grid-cols-2 bg-[#E8EEF5] border-b border-[#D6D6D6] font-bold text-[#0D47A1]">
+              <div className="p-2.5 border-r border-[#D6D6D6]">Liabilities & Capital (₹)</div>
+              <div className="p-2.5">Assets (Fixed & Current) (₹)</div>
+            </div>
 
           <div className="grid grid-cols-2 divide-x divide-[#D6D6D6]">
             {/* Left: Liabilities */}
@@ -225,6 +228,7 @@ const BalanceSheetReport = () => {
             </div>
           </div>
         </div>
+      </div>
       )}
     </div>
   );

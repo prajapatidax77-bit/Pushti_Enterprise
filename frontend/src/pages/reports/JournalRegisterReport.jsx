@@ -166,9 +166,11 @@ const JournalRegisterReport = () => {
   return (
     <div className="space-y-4">
       {/* Title Header */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex items-center justify-between">
+      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
-          <FileText className="w-5 h-5 text-purple-600" />
+          <div className="p-2 bg-purple-50 text-purple-700 rounded border border-purple-100 shrink-0">
+            <FileText className="w-5 h-5 text-purple-600" />
+          </div>
           <div>
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
               Journal Register
@@ -179,7 +181,7 @@ const JournalRegisterReport = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="text-xs font-mono font-bold text-purple-900 bg-purple-50 border border-purple-200 px-3 py-1.5 rounded">
             Total Journal Amount: {formatCurrency(totalDebitSum)}
           </div>
@@ -216,7 +218,7 @@ const JournalRegisterReport = () => {
       {/* Journal Table Matching User Photo */}
       <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full text-xs border-collapse min-w-[700px]">
             <thead>
               {/* Main Header Row */}
               <tr className="bg-[#E8EEF5] text-[#0D47A1] border-b border-[#D6D6D6]">
