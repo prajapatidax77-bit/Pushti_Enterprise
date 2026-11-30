@@ -494,7 +494,9 @@ const LedgerManagement = () => {
                           value={formData.mobileNumber}
                           onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
                           className="w-full border border-gray-300 rounded px-2 py-1"
-                          placeholder="+91 98765 43210"
+                          placeholder="Enter Mobile Number"
+                          maxLength={10}
+                          minLength={10}
                         />
                       </div>
                       <div className="col-span-2">

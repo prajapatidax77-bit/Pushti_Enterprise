@@ -770,7 +770,7 @@ const BillingPage = () => {
               <input
                 type="text"
                 name="driverName"
-                placeholder="e.g. Ramesh Kumar"
+                placeholder="Enter Driver Name"
                 value={formData.driverName}
                 onChange={handleInputChange}
                 className="w-full text-xs p-2 border border-gray-300 rounded font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
@@ -795,12 +795,14 @@ const BillingPage = () => {
             {/* Driver No */}
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
-                Driver Contact / No
+                Contact
               </label>
               <input
                 type="text"
                 name="driverNo"
-                placeholder="e.g. 9876543210"
+                placeholder="Enter Contact Number"
+                maxLength={10}
+                minLength={10}
                 value={formData.driverNo}
                 onChange={handleInputChange}
                 className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
