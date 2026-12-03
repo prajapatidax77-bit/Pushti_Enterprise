@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import LocalData from '../../models/LocalData';
 import toast from 'react-hot-toast';
 import {
   Building2,
@@ -30,6 +31,7 @@ const Header = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     user,
     logoutUser
   } = useApp();
+  const companyInfo = LocalData.getCompany() || company;
   const navigate = useNavigate();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -91,29 +93,29 @@ const Header = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             <div className="flex flex-col min-w-0">
               <div className="flex items-center space-x-1.5">
                 <span className="text-white font-bold text-xs tracking-wider font-mono truncate max-w-[110px] xs:max-w-[150px] sm:max-w-[220px] md:max-w-none">
-                  {company?.companyName || 'Tally Prime Solutions'}
+                  {companyInfo?.companyName || 'Tally Prime Solutions'}
                 </span>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" title="System Online" />
               </div>
               <span className="text-[10px] text-sky-200/80 font-medium leading-none hidden sm:block truncate">
-                {company?.city ? `${company.city}, ${company.state || 'India'}` : 'Accounting ERP'}
+                {companyInfo?.city ? `${companyInfo.city}, ${companyInfo.state || 'India'}` : 'Accounting ERP'}
               </span>
             </div>
           </button>
 
           {/* Quick Contact Badge if available */}
-          {(company?.mobileNumber || company?.phone) && (
-            <div className="hidden lg:flex items-center space-x-1.5 text-sky-200 bg-black/20 px-2.5 py-1 rounded-md border border-white/10 text-[11px] flex-shrink-0">
-              <Phone className="w-3 h-3 text-sky-400" />
-              <span className="font-mono">{company.mobileNumber || company.phone}</span>
-            </div>
-          )}
-          {company?.email && (
-            <div className="hidden xl:flex items-center space-x-1.5 text-sky-200 bg-black/20 px-2.5 py-1 rounded-md border border-white/10 text-[11px] flex-shrink-0">
-              <Mail className="w-3 h-3 text-sky-400" />
-              <span>{company.email}</span>
-            </div>
-          )}
+            {(companyInfo?.mobileNumber || companyInfo?.phone) && (
+              <div className="hidden lg:flex items-center space-x-1.5 text-sky-200 bg-black/20 px-2.5 py-1 rounded-md border border-white/10 text-[11px] flex-shrink-0">
+                <Phone className="w-3 h-3 text-sky-400" />
+                <span className="font-mono">{companyInfo.mobileNumber || companyInfo.phone}</span>
+              </div>
+            )}
+            { companyInfo?.email && (
+              <div className="hidden xl:flex items-center space-x-1.5 text-sky-200 bg-black/20 px-2.5 py-1 rounded-md border border-white/10 text-[11px] flex-shrink-0">
+                <Mail className="w-3 h-3 text-sky-400" />
+                <span>{companyInfo.email}</span>
+              </div>
+            )}
         </div>
 
         {/* Right: Financial Year, Date, Settings & Profile */}

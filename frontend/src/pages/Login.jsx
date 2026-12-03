@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import ApiService from '../models/ApiService';
+import LocalData from '../models/LocalData';
 import toast from 'react-hot-toast';
 import {
   Lock,
@@ -43,8 +44,26 @@ const Login = () => {
       });
 
       if (res && res.success && res.data) {
-        loginUser(res.data, res.data.token);
-        toast.success(`Welcome back, ${res.data.firstName || res.data.username}!`);
+        const { company: loginCompany, ...userData } = res.data;
+        let companyData = loginCompany || res.company || null;
+
+        if (res.data.token) {
+          LocalData.setToken(res.data.token);
+        }
+
+        if (!companyData) {
+          try {
+            const companyRes = await ApiService.getProfile();
+            if (companyRes && companyRes.data) {
+              companyData = companyRes.data;
+            }
+          } catch (companyErr) {
+            console.error('Failed to load company profile at login:', companyErr);
+          }
+        }
+
+        loginUser(userData, res.data.token, companyData);
+        toast.success(`Welcome back, ${userData.firstName || userData.username}!`);
         navigate('/');
       } else {
         const msg = res?.message || 'Login failed';
@@ -153,30 +172,30 @@ const Login = () => {
             </div>
           </div>
 
-            {/* Session Security Indicator */}
-            <div className="flex items-center justify-between pt-0.5 text-[11px] text-gray-500">
-              <span className="flex items-center space-x-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Browser session security active</span>
-              </span>
-              <span className="text-gray-400">Auto-expires on close</span>
-            </div>
+          {/* Session Security Indicator */}
+          <div className="flex items-center justify-between pt-0.5 text-[11px] text-gray-500">
+            <span className="flex items-center space-x-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Browser session security active</span>
+            </span>
+            <span className="text-gray-400">Auto-expires on close</span>
+          </div>
 
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full mt-2 bg-[#0A3D62] hover:bg-[#082e4a] text-white py-2.5 px-4 rounded-lg text-xs font-bold tracking-wide flex items-center justify-center space-x-2 shadow-sm transition disabled:opacity-60 cursor-pointer"
-            >
-              {loading ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>Sign In to Tally</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full mt-2 bg-[#0A3D62] hover:bg-[#082e4a] text-white py-2.5 px-4 rounded-lg text-xs font-bold tracking-wide flex items-center justify-center space-x-2 shadow-sm transition disabled:opacity-60 cursor-pointer"
+          >
+            {loading ? (
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <>
+                <span>Sign In to Tally</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
         </form>
       </div>
 
