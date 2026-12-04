@@ -26,6 +26,7 @@ import { useApp } from '../context/AppContext';
 import { formatCurrency, formatDate, formatInputDate } from '../utils/formatters';
 import { exportToExcel, exportToPDF } from '../utils/exportUtils';
 import BillingPrintModal from '../components/billing/BillingPrintModal';
+import SearchableSelect from '../components/common/SearchableSelect';
 
 const LOCAL_STORAGE_KEY = 'tally_billing_records_v1';
 
@@ -682,20 +683,27 @@ const BillingPage = () => {
 
               {!isCustomCustomer ? (
                 <div className="space-y-1">
-                  <select
-                    value={formData.customerName}
-                    onChange={handleCustomerSelect}
-                    className="w-full text-xs p-2 border border-gray-300 rounded font-semibold text-gray-800 bg-white focus:border-[#1976D2] focus:outline-none"
+                  <SearchableSelect
                     required
-                  >
-                    <option value="">-- Select Sundry Debtor (Customer) --</option>
-                    {debtors.map(d => (
-                      <option key={d._id || d.name} value={d.name}>
-                        {d.name}
-                      </option>
-                    ))}
-                    <option value="__custom__">+ Enter Custom Customer Name</option>
-                  </select>
+                    value={formData.customerName}
+                  onChange={(val) => handleCustomerSelect({ target: { value: val } })}
+                  placeholder="-- Select Sundry Debtor (Customer) --"
+                  searchPlaceholder="Search customer name or city..."
+                  icon={UserCheck}
+                  options={[
+                    ...debtors.map((d) => ({
+                      value: d.name,
+                      label: d.name,
+                      sublabel: [d.mobileNumber || d.mobile || d.phone, d.address].filter(Boolean).join(' • ')
+                    })),
+                    {
+                      value: '__custom__',
+                      label: '+ Enter Custom Customer Name',
+                      isActionOption: true,
+                      highlightClass: 'bg-sky-50/70 hover:bg-sky-100/80 border-t border-slate-100'
+                    }
+                  ]}
+                  />
                   {formData.customerName && (
                     <div className="text-[10px] text-gray-500 flex flex-wrap items-center gap-2 mt-0.5 font-medium">
                       <span>Address: {formData.customerAddress || '-'}</span>
@@ -848,15 +856,16 @@ const BillingPage = () => {
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
                 Unit *
               </label>
-              <select
-                name="unit"
+              <SearchableSelect
+                searchable={false}
                 value={formData.unit}
-                onChange={handleInputChange}
-                className="w-full text-xs p-2 border border-gray-300 rounded font-bold text-gray-900 bg-white focus:border-[#1976D2] focus:outline-none"
-              >
-                <option value="KG">KG </option>
-                <option value="LTR">LTR </option>
-              </select>
+              onChange={(val) => handleInputChange({ target: { name: 'unit', value: val } })}
+              menuMinWidth={140}
+              options={[
+                { value: 'KG', label: 'KG', sublabel: 'Kilograms' },
+                { value: 'LTR', label: 'LTR', sublabel: 'Liters' }
+              ]}
+              />
             </div>
 
             {/* Rate (₹) */}

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 
 const SalesVoucher = () => {
   const navigate = useNavigate();
@@ -305,35 +306,43 @@ const SalesVoucher = () => {
               <label className="block font-bold text-gray-800 uppercase tracking-wider text-[11px]">
                 Party A/c Name (Customer / Cash / Bank) <span className="text-emerald-600">*</span>
               </label>
-              <select
+              <SearchableSelect
                 required
+                accent="emerald"
                 value={selectedPartyId}
-                onChange={(e) => handlePartyChange(e.target.value)}
-                className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs font-semibold text-gray-900 bg-[#FCFDFC] focus:outline-none focus:border-[#1976D2]"
-              >
-                <option value="">-- Select Party Ledger --</option>
-                <optgroup label="Sundry Debtors (Customers)">
-                  {partyLedgers.filter(l => l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer').map(c => (
-                    <option key={c._id} value={c._id}>
-                      {c.name} (Debtor) &bull; Bal: {formatCurrency(c.currentBalance)} {c.balanceType}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Cash-in-Hand">
-                  {partyLedgers.filter(l => l.groupName === 'Cash-in-Hand').map(c => (
-                    <option key={c._id} value={c._id}>
-                      {c.name} &bull; Bal: {formatCurrency(c.currentBalance)} {c.balanceType}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Bank Accounts">
-                  {partyLedgers.filter(l => l.groupName === 'Bank Accounts').map(b => (
-                    <option key={b._id} value={b._id}>
-                      {b.name} &bull; Bal: {formatCurrency(b.currentBalance)} {b.balanceType}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              onChange={(val) => handlePartyChange(val)}
+              placeholder="-- Select Party Ledger --"
+              searchPlaceholder="Search customer, cash or bank..."
+              className="bg-[#FCFDFC]"
+              options={[
+                ...partyLedgers
+                  .filter(l => l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer')
+                  .map(c => ({
+                    value: c._id,
+                    label: c.name,
+                    sublabel: 'Debtor',
+                    group: 'Sundry Debtors (Customers)',
+                    badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`,
+                    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  })),
+                ...partyLedgers
+                  .filter(l => l.groupName === 'Cash-in-Hand')
+                  .map(c => ({
+                    value: c._id,
+                    label: c.name,
+                    group: 'Cash-in-Hand',
+                    badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`
+                  })),
+                ...partyLedgers
+                  .filter(l => l.groupName === 'Bank Accounts')
+                  .map(b => ({
+                    value: b._id,
+                    label: b.name,
+                    group: 'Bank Accounts',
+                    badge: `${formatCurrency(b.currentBalance)} ${b.balanceType}`
+                  }))
+              ]}
+              />
 
               {/* Real-time Party Current Balance */}
               {selectedParty && (
@@ -349,15 +358,19 @@ const SalesVoucher = () => {
             {/* Terms and Reference */}
             <div className="space-y-2 border-l border-gray-100 pl-4">
               <div>
-                <label className="block font-semibold text-gray-700 text-[11px] mb-0.5">Reference Type</label>
-                <select
+                <label className="block font-semibold text-gray-700 text-[11px] mb-1">Reference Type</label>
+                <SearchableSelect
+                  size="sm"
+                  searchable={false}
+                  accent="emerald"
                   value={referenceType}
-                  onChange={(e) => setReferenceType(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs"
-                >
-                  <option value="New Ref">New Ref (Generate Receivable Bill)</option>
-                  <option value="On Account">On Account</option>
-                </select>
+                onChange={(val) => setReferenceType(val)}
+                menuMinWidth={210}
+                options={[
+                  { value: 'New Ref', label: 'New Ref', sublabel: 'Generate Receivable Bill' },
+                  { value: 'On Account', label: 'On Account', sublabel: 'General account credit' }
+                ]}
+                />
               </div>
             </div>
           </div>
@@ -398,67 +411,49 @@ const SalesVoucher = () => {
                   <tr key={idx} className="border-b border-gray-100 hover:bg-[#F4FAF6]">
                     <td className="p-2 text-center text-gray-400 font-mono">{idx + 1}</td>
                     <td className="p-2">
-                      <select
+                      <SearchableSelect
+                        size="sm"
                         required
+                        accent="emerald"
                         value={row.ledger}
-                        onChange={(e) => handleRowChange(idx, 'ledger', e.target.value)}
-                        className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-semibold bg-white focus:outline-none focus:border-[#1976D2]"
-                      >
-                        <option value="">-- Select Account Head --</option>
-
-                        {/* 1. Sales Accounts */}
-                        < optgroup label="Sales Accounts (Sale A/C)" >
-                          {
-                            salesGroup.map(l => (
-                              <option key={l._id} value={l._id}>
-                                {l.name} &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                              </option>
-                            ))
-                          }
-                        </optgroup>
-
-                        {/* 2. Cash-in-Hand */}
-                        < optgroup label="Cash-in-Hand" >
-                          {
-                            cashGroup.map(l => (
-                              <option key={l._id} value={l._id}>
-                                {l.name} &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                              </option>
-                            ))
-                          }
-                        </optgroup>
-
-                        {/* 3. Bank Accounts */}
-                        <optgroup label="Bank Accounts">
-                          {bankGroup.map(l => (
-                            <option key={l._id} value={l._id}>
-                              {l.name} &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                            </option>
-                          ))}
-                        </optgroup>
-
-                        {/* 4. Duties & Taxes / GST Output */}
-                        {taxGroup.length > 0 && (
-                          <optgroup label="Duties & Taxes (GST Output)">
-                            {taxGroup.map(l => (
-                              <option key={l._id} value={l._id}>
-                                {l.name} &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-
-                        {/* 5. Direct / Indirect Income */}
-                        {otherGroup.length > 0 && (
-                          <optgroup label="Direct / Indirect Incomes">
-                            {otherGroup.map(l => (
-                              <option key={l._id} value={l._id}>
-                                {l.name} [{l.groupName}] &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                      </select>
+                      onChange={(val) => handleRowChange(idx, 'ledger', val)}
+                      placeholder="-- Select Account Head --"
+                      searchPlaceholder="Search sales, tax, cash or bank..."
+                      menuMinWidth={300}
+                      options={[
+                        ...salesGroup.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          group: 'Sales Accounts (Sale A/C)',
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        })),
+                        ...cashGroup.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          group: 'Cash-in-Hand',
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        })),
+                        ...bankGroup.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          group: 'Bank Accounts',
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        })),
+                        ...taxGroup.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          group: 'Duties & Taxes (GST Output)',
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        })),
+                        ...otherGroup.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          sublabel: l.groupName,
+                          group: 'Direct / Indirect Incomes',
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        }))
+                      ]}
+                      />
                     </td>
                     <td className="p-2">
                       <input

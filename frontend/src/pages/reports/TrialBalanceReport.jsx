@@ -72,13 +72,13 @@ const TrialBalanceReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-indigo-50 text-indigo-700 rounded border border-indigo-100 shrink-0">
             <Scale className="w-5 h-5 text-indigo-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Trial Balance Statement
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -124,7 +124,7 @@ const TrialBalanceReport = () => {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-mono">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-mono">
         <div className="flex items-center space-x-4">
           <div>
             <span className="text-gray-500 text-[10px] uppercase font-sans block">Total Debit Balances</span>
@@ -151,7 +151,7 @@ const TrialBalanceReport = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tally-table w-full min-w-[700px]">
             <thead>
@@ -170,7 +170,7 @@ const TrialBalanceReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="8" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Generating Trial Balance...
                   </td>
                 </tr>
@@ -178,7 +178,7 @@ const TrialBalanceReport = () => {
                 filteredRecords.map((r, idx) => (
                   <tr key={idx}>
                     <td className="text-center text-gray-500 font-mono">{idx + 1}</td>
-                    <td className="font-bold text-[#0D47A1]">{r.ledgerName}</td>
+                    <td className="font-bold text-indigo-950">{r.ledgerName}</td>
                     <td className="text-gray-700 font-medium">{r.groupName}</td>
                     <td>
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold border border-gray-200">
@@ -209,14 +209,14 @@ const TrialBalanceReport = () => {
             </tbody>
             {filteredRecords.length > 0 && (
               <tfoot>
-                <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-indigo-50/80 font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="6" className="p-2.5 text-right uppercase text-gray-800">
                     Grand Total Debit / Credit:
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(data?.grandTotalDebit)}
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(data?.grandTotalCredit)}
                   </td>
                 </tr>

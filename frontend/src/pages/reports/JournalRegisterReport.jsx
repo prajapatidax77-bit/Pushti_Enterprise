@@ -166,13 +166,13 @@ const JournalRegisterReport = () => {
   return (
     <div className="space-y-4">
       {/* Title Header */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="no-print bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-purple-50 text-purple-700 rounded border border-purple-100 shrink-0">
             <FileText className="w-5 h-5 text-purple-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Journal Register
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -187,7 +187,7 @@ const JournalRegisterReport = () => {
           </div>
           <button
             onClick={() => navigate('/vouchers/journal')}
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow transition-colors uppercase tracking-wider cursor-pointer"
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded text-xs font-bold shadow transition-colors uppercase tracking-wider cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Journal</span>
@@ -216,31 +216,31 @@ const JournalRegisterReport = () => {
       />
 
       {/* Journal Table Matching User Photo */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full text-xs border-collapse min-w-[700px]">
             <thead>
               {/* Main Header Row */}
-              <tr className="bg-[#E8EEF5] text-[#0D47A1] border-b border-[#D6D6D6]">
-                <th rowSpan="2" className="no-print p-2.5 text-center w-10 border-r border-[#D6D6D6] font-bold">#</th>
-                <th rowSpan="2" className="p-2.5 text-left w-[150px] text-center border-r border-[#D6D6D6] font-bold">Date</th>
-                <th rowSpan="2" className="p-2.5 text-left w-28 border-r border-[#D6D6D6] font-bold">VCH No</th>
-                <th colSpan="2" className="p-2 text-center border-r border-[#D6D6D6] font-bold bg-[#DFE8F2] tracking-wider">Name</th>
-                <th rowSpan="2" className="p-2.5 text-right w-36 border-r border-[#D6D6D6] font-bold">Debit (₹)</th>
-                <th rowSpan="2" className="p-2.5 text-right w-36 border-r border-[#D6D6D6] font-bold">Credit (₹)</th>
+              <tr className="bg-indigo-50/80 text-indigo-950 border-b border-slate-200">
+                <th rowSpan="2" className="no-print p-2.5 text-center w-10 border-r border-slate-200 font-bold">#</th>
+                <th rowSpan="2" className="p-2.5 text-left w-[150px] text-center border-r border-slate-200 font-bold">Date</th>
+                <th rowSpan="2" className="p-2.5 text-left w-28 border-r border-slate-200 font-bold">VCH No</th>
+                <th colSpan="2" className="p-2 text-center border-r border-slate-200 font-bold bg-[#DFE8F2] tracking-wider">Name</th>
+                <th rowSpan="2" className="p-2.5 text-right w-36 border-r border-slate-200 font-bold">Debit (₹)</th>
+                <th rowSpan="2" className="p-2.5 text-right w-36 border-r border-slate-200 font-bold">Credit (₹)</th>
                 <th rowSpan="2" className="no-print p-2.5 text-center w-20 font-bold">View</th>
               </tr>
               {/* Sub-Header Row for Name (Debit / Credit) */}
-              <tr className="border-b border-[#D6D6D6] bg-[#F1F5FA] font-bold text-[11px]">
-                <th className="p-2 text-left border-r border-[#D6D6D6] text-blue-800">Debit</th>
-                <th className="p-2 text-left border-r border-[#D6D6D6] text-emerald-800">Credit</th>
+              <tr className="border-b border-slate-200 bg-[#F1F5FA] font-bold text-[11px]">
+                <th className="p-2 text-left border-r border-slate-200 text-blue-800">Debit</th>
+                <th className="p-2 text-left border-r border-slate-200 text-emerald-800">Credit</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan="8" className="text-center py-8 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading Journal Register...
                   </td>
                 </tr>
@@ -341,7 +341,7 @@ const JournalRegisterReport = () => {
                     <button
                       type="button"
                       onClick={() => navigate('/vouchers/journal')}
-                      className="inline-flex items-center space-x-1 px-3 py-1.5 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow"
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded text-xs font-bold shadow"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Create First Journal Voucher</span>
@@ -352,7 +352,7 @@ const JournalRegisterReport = () => {
             </tbody>
             {filteredRecords.length > 0 && (
               <tfoot>
-                <tr className="bg-[#F1F5FA] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-[#F1F5FA] font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700 print:hidden">
                     Grand Total ({filteredRecords.length} Journal Entries):
                   </td>

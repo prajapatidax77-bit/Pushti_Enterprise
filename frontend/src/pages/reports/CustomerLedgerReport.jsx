@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatt
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 import { BookOpen, Eye, RefreshCw, UserCheck } from 'lucide-react';
 
 const CustomerLedgerReport = () => {
@@ -114,11 +115,11 @@ const CustomerLedgerReport = () => {
   return (
     <div className="space-y-4">
       {/* Title & Customer Selector */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-2">
           <BookOpen className="w-5 h-5 text-purple-600" />
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Customer Ledger &bull; Statement of Account
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -128,31 +129,31 @@ const CustomerLedgerReport = () => {
         </div>
 
         <div className="flex items-center space-x-2 text-xs">
-          <span className="font-semibold text-gray-700">Select Customer:</span>
-          <select
-            value={selectedLedgerId}
-            onChange={(e) => {
-              setSelectedLedgerId(e.target.value);
-              setSearchParams({ ledgerId: e.target.value });
-            }}
-            className="border border-[#D6D6D6] rounded px-3 py-1.5 text-xs font-bold text-[#0D47A1] bg-white focus:outline-none focus:border-[#1976D2] min-w-[220px]"
-          >
-            {customers.length === 0 ? (
-              <option value="">No Customer Ledgers Found</option>
-            ) : (
-              customers.map(c => (
-                <option key={c._id} value={c._id}>
-                  {c.name}
-                </option>
-              ))
-            )}
-          </select>
+          <span className="font-semibold text-gray-700 whitespace-nowrap">Select Customer:</span>
+          <div className="min-w-[240px]">
+            <SearchableSelect
+              size="sm"
+              icon={UserCheck}
+              value={selectedLedgerId}
+              onChange={(val) => {
+                setSelectedLedgerId(val);
+                setSearchParams({ ledgerId: val });
+              }}
+              placeholder={customers.length === 0 ? 'No Customer Ledgers Found' : '-- Select Customer --'}
+              searchPlaceholder="Search customer..."
+              options={customers.map((c) => ({
+                value: c._id,
+                label: c.name,
+                badge: c.currentBalance !== undefined ? `${formatCurrency(c.currentBalance)} ${c.balanceType || 'Dr'}` : undefined
+              }))}
+            />
+          </div>
         </div>
       </div>
 
       {/* Customer Information Card */}
       {report?.ledger && (
-        <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-mono">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-mono">
           <div>
             <span className="text-gray-500 block text-[10px] uppercase font-sans">Account Head</span>
             <span className="font-bold text-gray-900">{report.ledger.name}</span>
@@ -191,7 +192,7 @@ const CustomerLedgerReport = () => {
       />
 
       {/* Ledger Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tally-table">
             <thead>
@@ -228,7 +229,7 @@ const CustomerLedgerReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="9" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading statement of account...
                   </td>
                 </tr>
@@ -250,7 +251,7 @@ const CustomerLedgerReport = () => {
                     <td className="text-right font-mono font-bold text-gray-900">
                       {r.credit > 0 ? formatCurrency(r.credit) : '-'}
                     </td>
-                    <td className="text-right font-mono font-bold text-[#0D47A1]">
+                    <td className="text-right font-mono font-bold text-indigo-950">
                       {formatCurrency(r.balance)} {r.balanceType}
                     </td>
                     <td className="text-center">
@@ -274,14 +275,14 @@ const CustomerLedgerReport = () => {
             </tbody>
             {report && (
               <tfoot>
-                <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-indigo-50/80 font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700">
                     Total Transactions & Closing Balance:
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(report.totalDebit)}
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(report.totalCredit)}
                   </td>
                   <td className="p-2.5 text-right font-mono text-sm text-emerald-900">

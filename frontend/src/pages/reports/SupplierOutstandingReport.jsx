@@ -105,13 +105,13 @@ const SupplierOutstandingReport = () => {
   return (
     <div className="space-y-4">
       {/* Title & Action Buttons */}
-      <div className="no-print print:hidden bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="no-print print:hidden bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-orange-50 text-orange-700 rounded border border-orange-100 shrink-0">
             <AlertCircle className="w-5 h-5 text-orange-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Supplier Outstanding &bull; Accounts Payable
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -195,13 +195,13 @@ const SupplierOutstandingReport = () => {
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="no-print print:hidden bg-white p-3 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print print:hidden bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
         {/* Status Filter Tabs */}
         <div className="flex items-center space-x-1.5 text-xs">
           <button
             onClick={() => setStatusFilter('All')}
             className={`px-3 py-1 rounded font-semibold transition-colors ${statusFilter === 'All'
-              ? 'bg-[#1976D2] text-white shadow-sm'
+              ? 'bg-indigo-600 text-white shadow-sm'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
           >
@@ -240,7 +240,7 @@ const SupplierOutstandingReport = () => {
         <div className="flex items-center bg-gray-100 p-0.5 rounded border border-gray-300 text-xs">
           <button
             onClick={() => setViewMode('party')}
-            className={`px-2.5 py-1 rounded flex items-center space-x-1 font-medium transition-colors ${viewMode === 'party' ? 'bg-[#0D47A1] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+            className={`px-2.5 py-1 rounded flex items-center space-x-1 font-medium transition-colors ${viewMode === 'party' ? 'bg-indigo-900 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
               }`}
             title="Consolidate by Supplier (1 Entry per Party)"
           >
@@ -249,7 +249,7 @@ const SupplierOutstandingReport = () => {
           </button>
           <button
             onClick={() => setViewMode('bill')}
-            className={`px-2.5 py-1 rounded flex items-center space-x-1 font-medium transition-colors ${viewMode === 'bill' ? 'bg-[#0D47A1] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+            className={`px-2.5 py-1 rounded flex items-center space-x-1 font-medium transition-colors ${viewMode === 'bill' ? 'bg-indigo-900 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
               }`}
             title="Show each individual bill separately"
           >
@@ -266,13 +266,13 @@ const SupplierOutstandingReport = () => {
             placeholder="Search by supplier or invoice no..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 border border-[#D6D6D6] rounded text-xs focus:outline-none focus:border-[#1976D2]"
+            className="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-indigo-500"
           />
         </div>
       </div>
 
       {/* Data Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tally-table w-full min-w-[700px]">
             <thead>
@@ -291,7 +291,7 @@ const SupplierOutstandingReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="8" className="text-center py-8 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1.5 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1.5 text-indigo-600" />
                     Loading supplier accounts and payables data...
                   </td>
                 </tr>
@@ -482,7 +482,7 @@ const SupplierOutstandingReport = () => {
             {/* Table Footer Totals */}
             {filteredRecords.length > 0 && (
               <tfoot>
-                <tr className="bg-[#F8F9FA] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-slate-50 font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="4" className="p-2.5 text-right uppercase text-gray-700">
                     Filtered Totals:
                   </td>

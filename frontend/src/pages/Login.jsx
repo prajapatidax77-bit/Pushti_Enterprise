@@ -197,7 +197,6 @@ const Login = () => {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>System Ready</span>
               </span>
-
             </div>
           </div>
         </div>

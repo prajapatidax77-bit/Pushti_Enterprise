@@ -16,6 +16,7 @@ import {
   FolderTree
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import SearchableSelect from '../components/common/SearchableSelect';
 
 export const STATIC_ACCOUNT_GROUPS = [
   {
@@ -255,338 +256,337 @@ const LedgerManagement = () => {
             />
           </div>
 
-          <div className="flex items-center space-x-1.5 text-xs w-full sm:w-auto">
-            <FolderTree className="w-4 h-4 text-gray-500 shrink-0" />
-            <select
-              value={selectedGroup}
-              onChange={(e) => setSelectedGroup(e.target.value)}
-              className="border border-[#D6D6D6] rounded px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1976D2] bg-white w-full sm:w-auto min-w-[200px]"
-            >
-              <option value="">All Account Groups</option>
-              {
-                STATIC_ACCOUNT_GROUPS.map((cat) => (
-                  <optgroup key={cat.category} label={cat.category} className="font-semibold text-gray-800">
-                    {cat.groups.map((g) => (
-                      <option key={g.name} value={g.name}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))
-              }
-            </select>
+          <div className="flex items-center space-x-1.5 text-xs w-full sm:w-auto min-w-[230px]">
+              <SearchableSelect
+                size="sm"
+                icon={FolderTree}
+                clearable
+                value={selectedGroup}
+              onChange={(val) => setSelectedGroup(val)}
+              emptyOptionLabel="All Account Groups"
+              placeholder="All Account Groups"
+              searchPlaceholder="Search account group..."
+              menuMinWidth={270}
+              options={STATIC_ACCOUNT_GROUPS.flatMap((cat) =>
+                cat.groups.map((g) => ({
+                  value: g.name,
+                  label: g.name,
+                  sublabel: g.hint,
+                  group: cat.category
+                }))
+              )}
+            />
+            </div>
+          </div>
+
+          <div className="text-xs text-gray-600 font-medium">
+            Total Ledgers: <span className="font-bold text-[#0D47A1]">{ledgers.length}</span>
           </div>
         </div>
 
-        <div className="text-xs text-gray-600 font-medium">
-          Total Ledgers: <span className="font-bold text-[#0D47A1]">{ledgers.length}</span>
-        </div>
-      </div>
-
-      {/* Ledgers Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="tally-table w-full min-w-[700px]">
-            <thead>
-              <tr>
-                <th className="w-10">#</th>
-                <th>Ledger Name</th>
-                <th className="w-40">Under Group</th>
-                <th className="w-24">Nature</th>
-                <th className="w-40 text-right">Opening Bal</th>
-                <th className="w-40 text-right">Current Balance</th>
-                <th className="w-32 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+        {/* Ledgers Table */}
+        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="tally-table w-full min-w-[700px]">
+              <thead>
                 <tr>
-                  <td colSpan="7" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
-                    Loading accounts...
-                  </td>
+                  <th className="w-10">#</th>
+                  <th>Ledger Name</th>
+                  <th className="w-40">Under Group</th>
+                  <th className="w-24">Nature</th>
+                  <th className="w-40 text-right">Opening Bal</th>
+                  <th className="w-40 text-right">Current Balance</th>
+                  <th className="w-32 text-center">Actions</th>
                 </tr>
-              ) : ledgers.length > 0 ? (
-                ledgers.map((l, idx) => {
-                  const badge = getBalanceBadge(l.currentBalance, l.balanceType);
-                  return (
-                    <tr key={l._id}>
-                      <td className="text-center text-gray-500 font-mono">{idx + 1}</td>
-                      <td>
-                        <div className="font-bold text-[#0D47A1]">{l.name}</div>
-                        {l.bankAccountNumber && (
-                          <div className="text-[10px] text-gray-500 font-mono">A/c: {l.bankAccountNumber}</div>
-                        )}
-                        {l.gstin && (
-                          <div className="text-[10px] text-gray-500 font-mono">GSTIN: {l.gstin}</div>
-                        )}
-                      </td>
-                      <td className="font-medium text-gray-700">{l.groupName}</td>
-                      <td>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold border border-gray-200">
-                          {l.group?.nature || 'General'}
-                        </span>
-                      </td>
-                      <td className="text-right font-mono">
-                        {formatCurrency(l.openingBalance)} <span className="text-[10px] text-gray-500">{l.openingBalanceType}</span>
-                      </td>
-                      <td className="text-right font-mono font-bold">
-                        <span className={`px-2 py-0.5 rounded text-xs border ${badge.color}`}>
-                          {badge.text}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="flex items-center justify-center space-x-1.5">
-                          <button
-                            onClick={() => navigate(`/reports/customer-ledger?ledgerId=${l._id}`)}
-                            className="p-1 text-purple-700 hover:bg-purple-50 rounded"
-                            title="View Statement of Account"
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenEdit(l)}
-                            className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
-                            title="Edit Ledger"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          {!l.isSystem && (
-                            <button
-                              onClick={() => setLedgerToDelete(l)}
-                              className="p-1 text-rose-700 hover:bg-rose-50 rounded"
-                              title="Delete Ledger"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-6 text-gray-500">
+                      <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                      Loading accounts...
+                    </td>
+                  </tr>
+                ) : ledgers.length > 0 ? (
+                  ledgers.map((l, idx) => {
+                    const badge = getBalanceBadge(l.currentBalance, l.balanceType);
+                    return (
+                      <tr key={l._id}>
+                        <td className="text-center text-gray-500 font-mono">{idx + 1}</td>
+                        <td>
+                          <div className="font-bold text-[#0D47A1]">{l.name}</div>
+                          {l.bankAccountNumber && (
+                            <div className="text-[10px] text-gray-500 font-mono">A/c: {l.bankAccountNumber}</div>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan="7" className="text-center py-6 text-gray-500">
-                    No ledgers found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                          {l.gstin && (
+                            <div className="text-[10px] text-gray-500 font-mono">GSTIN: {l.gstin}</div>
+                          )}
+                        </td>
+                        <td className="font-medium text-gray-700">{l.groupName}</td>
+                        <td>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold border border-gray-200">
+                            {l.group?.nature || 'General'}
+                          </span>
+                        </td>
+                        <td className="text-right font-mono">
+                          {formatCurrency(l.openingBalance)} <span className="text-[10px] text-gray-500">{l.openingBalanceType}</span>
+                        </td>
+                        <td className="text-right font-mono font-bold">
+                          <span className={`px-2 py-0.5 rounded text-xs border ${badge.color}`}>
+                            {badge.text}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="flex items-center justify-center space-x-1.5">
+                            <button
+                              onClick={() => navigate(`/reports/customer-ledger?ledgerId=${l._id}`)}
+                              className="p-1 text-purple-700 hover:bg-purple-50 rounded"
+                              title="View Statement of Account"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleOpenEdit(l)}
+                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
+                              title="Edit Ledger"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            {!l.isSystem && (
+                              <button
+                                onClick={() => setLedgerToDelete(l)}
+                                className="p-1 text-rose-700 hover:bg-rose-50 rounded"
+                                title="Delete Ledger"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan="7" className="text-center py-6 text-gray-500">
+                      No ledgers found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      {/* Add / Edit Ledger Modal - NO LEDGER TYPE FIELD */}
-      {
-        (isAddModalOpen || isEditModalOpen) && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-            <div className="bg-white rounded-lg shadow-2xl max-w-lg w-full border border-gray-300 overflow-hidden">
-              <div className="bg-[#0D47A1] text-white px-4 py-3 flex items-center justify-between">
-                <span className="font-bold text-sm">
-                  {isAddModalOpen ? 'Create New Account Ledger' : 'Edit Ledger'}
-                </span>
-                <button
-                  onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                  className="text-gray-300 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <form onSubmit={isAddModalOpen ? handleSubmitAdd : handleSubmitEdit} className="p-5 space-y-4 text-xs">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Ledger Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-1.5 focus:border-[#1976D2] focus:outline-none"
-                    placeholder="e.g. Printing & Stationery Expenses or Ramesh Kumar"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Under Account Group <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={formData.groupName}
-                    onChange={(e) => {
-                      const grp = e.target.value;
-                      const isLiability = STATIC_ACCOUNT_GROUPS.some(c =>
-                        c.category.includes('Liabilities') && c.groups.some(g => g.name === grp)
-                      );
-                      setFormData(prev => ({
-                        ...prev,
-                        groupName: grp,
-                        openingBalanceType: isLiability ? 'Credit' : 'Debit'
-                      }));
-                    }}
-                    className="w-full border border-gray-300 rounded px-2.5 py-2 focus:border-[#1976D2] focus:outline-none bg-white font-medium text-xs text-gray-900"
+        {/* Add / Edit Ledger Modal - NO LEDGER TYPE FIELD */}
+        {
+          (isAddModalOpen || isEditModalOpen) && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-lg shadow-2xl max-w-lg w-full border border-gray-300 overflow-hidden">
+                <div className="bg-[#0D47A1] text-white px-4 py-3 flex items-center justify-between">
+                  <span className="font-bold text-sm">
+                    {isAddModalOpen ? 'Create New Account Ledger' : 'Edit Ledger'}
+                  </span>
+                  <button
+                    onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
+                    className="text-gray-300 hover:text-white"
                   >
-                    {
-                      STATIC_ACCOUNT_GROUPS.map((cat) => (
-                        <optgroup key={cat.category} label={cat.category} className="font-bold text-[#0D47A1]">
-                          {cat.groups.map((g) => (
-                            <option key={g.name} value={g.name} className="font-normal text-gray-800">
-                              {g.name} &bull; {g.hint}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))
-                    }
-                  </select>
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
 
-                {/* Conditional Bank Details */}
-                {isBankGroup && (
-                  <div className="p-3 bg-blue-50/50 rounded border border-blue-200 space-y-2">
-                    <div className="font-semibold text-blue-900">Bank Account Details</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-gray-700 mb-0.5">Account Number</label>
-                        <input
-                          type="text"
-                          value={formData.bankAccountNumber}
-                          onChange={(e) => setFormData({ ...formData, bankAccountNumber: e.target.value })}
-                          className="w-full border border-gray-300 rounded px-2 py-1 font-mono"
-                          placeholder="Account No"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-gray-700 mb-0.5">IFSC Code</label>
-                        <input
-                          type="text"
-                          value={formData.ifscCode}
-                          onChange={(e) => setFormData({ ...formData, ifscCode: e.target.value.toUpperCase() })}
-                          className="w-full border border-gray-300 rounded px-2 py-1 font-mono uppercase"
-                          placeholder="SBIN0001234"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Conditional Party Details (Debtors / Creditors) */}
-                {isPartyGroup && (
-                  <div className="p-3 bg-gray-50 rounded border border-gray-200 space-y-2">
-                    <div className="font-semibold text-gray-800">Party / Contact Information</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-gray-700 mb-0.5">GSTIN</label>
-                        <input
-                          type="text"
-                          value={formData.gstin}
-                          onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
-                          className="w-full border border-gray-300 rounded px-2 py-1 font-mono uppercase"
-                          placeholder="27AAAAA0000A1Z5"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-gray-700 mb-0.5">Mobile Number</label>
-                        <input
-                          type="text"
-                          value={formData.mobileNumber}
-                          onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                          className="w-full border border-gray-300 rounded px-2 py-1"
-                          placeholder="Enter Mobile Number"
-                          maxLength={10}
-                          minLength={10}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <label className="block text-gray-700 mb-0.5">Address & State</label>
-                        <input
-                          type="text"
-                          value={formData.address}
-                          onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                          className="w-full border border-gray-300 rounded px-2 py-1"
-                          placeholder="Street, City, State"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
+                <form onSubmit={isAddModalOpen ? handleSubmitAdd : handleSubmitEdit} className="p-5 space-y-4 text-xs">
                   <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Ledger Name <span className="text-rose-500">*</span>
+                    </label>
                     <input
-                      type="number"
-                      value={formData.openingBalance}
-                      onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
+                      type="text"
+                      required
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       className="w-full border border-gray-300 rounded px-3 py-1.5 focus:border-[#1976D2] focus:outline-none"
+                      placeholder="e.g. Printing & Stationery Expenses or Ramesh Kumar"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
-                    <select
-                      value={formData.openingBalanceType}
-                      onChange={(e) => setFormData({ ...formData, openingBalanceType: e.target.value })}
-                      className="w-full border border-gray-300 rounded px-3 py-1.5 focus:border-[#1976D2] focus:outline-none bg-white"
-                    >
-                      <option value="Debit">Debit (Dr)</option>
-                      <option value="Credit">Credit (Cr)</option>
-                    </select>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Under Account Group <span className="text-rose-500">*</span>
+                    </label>
+                  <SearchableSelect
+                      required
+                      icon={FolderTree}
+                      value={formData.groupName}
+                        onChange = {(grp) => {
+                      const isLiability = STATIC_ACCOUNT_GROUPS.some(c =>
+                        c.category.includes('Liabilities') && c.groups.some(g => g.name === grp)
+                    );
+                      setFormData(prev => ({
+                      ...prev,
+                      groupName: grp,
+                    openingBalanceType: isLiability ? 'Credit' : 'Debit'
+                      }));
+                    }}
+                  placeholder="-- Select Account Group --"
+                  searchPlaceholder="Search group (e.g. Sundry Debtors, Bank)..."
+                  options={STATIC_ACCOUNT_GROUPS.flatMap((cat) =>
+                    cat.groups.map((g) => ({
+                      value: g.name,
+                      label: g.name,
+                      sublabel: g.hint,
+                      group: cat.category
+                    }))
+                  )}
+                  />
+              </div>
+
+              {/* Conditional Bank Details */}
+              {isBankGroup && (
+                <div className="p-3 bg-blue-50/50 rounded border border-blue-200 space-y-2">
+                  <div className="font-semibold text-blue-900">Bank Account Details</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-gray-700 mb-0.5">Account Number</label>
+                      <input
+                        type="text"
+                        value={formData.bankAccountNumber}
+                        onChange={(e) => setFormData({ ...formData, bankAccountNumber: e.target.value })}
+                        className="w-full border border-gray-300 rounded px-2 py-1 font-mono"
+                        placeholder="Account No"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-700 mb-0.5">IFSC Code</label>
+                      <input
+                        type="text"
+                        value={formData.ifscCode}
+                        onChange={(e) => setFormData({ ...formData, ifscCode: e.target.value.toUpperCase() })}
+                        className="w-full border border-gray-300 rounded px-2 py-1 font-mono uppercase"
+                        placeholder="SBIN0001234"
+                      />
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
-                  <button
-                    type="button"
-                    onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                    className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
-                  >
-                    Save Ledger
-                  </button>
+              {/* Conditional Party Details (Debtors / Creditors) */}
+              {isPartyGroup && (
+                <div className="p-3 bg-gray-50 rounded border border-gray-200 space-y-2">
+                  <div className="font-semibold text-gray-800">Party / Contact Information</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-gray-700 mb-0.5">GSTIN</label>
+                      <input
+                        type="text"
+                        value={formData.gstin}
+                        onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
+                        className="w-full border border-gray-300 rounded px-2 py-1 font-mono uppercase"
+                        placeholder="27AAAAA0000A1Z5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-700 mb-0.5">Mobile Number</label>
+                      <input
+                        type="text"
+                        value={formData.mobileNumber}
+                        onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
+                        className="w-full border border-gray-300 rounded px-2 py-1"
+                        placeholder="Enter Mobile Number"
+                        maxLength={10}
+                        minLength={10}
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-gray-700 mb-0.5">Address & State</label>
+                      <input
+                        type="text"
+                        value={formData.address}
+                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                        className="w-full border border-gray-300 rounded px-2 py-1"
+                        placeholder="Street, City, State"
+                      />
+                    </div>
+                  </div>
                 </div>
-              </form>
-            </div>
-          </div>
-        )
-      }
+              )}
 
-      {/* Confirmation Modal for Delete */}
-      {
-        ledgerToDelete && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-5 text-xs text-center space-y-3">
-              <Trash2 className="w-10 h-10 text-rose-600 mx-auto" />
-              <div className="font-bold text-sm text-gray-900">Delete Ledger?</div>
-              <p className="text-gray-600">
-                Are you sure you want to delete <span className="font-bold text-[#0D47A1]">{ledgerToDelete.name}</span>?
-                System will prevent deletion if this account has posted vouchers.
-              </p>
-              <div className="flex justify-center space-x-2 pt-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
+                  <input
+                    type="number"
+                    value={formData.openingBalance}
+                    onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
+                    className="w-full border border-gray-300 rounded px-3 py-1.5 focus:border-[#1976D2] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
+                    <SearchableSelect
+                    searchable={false}
+                    value={formData.openingBalanceType}
+                  onChange={(val) => setFormData({ ...formData, openingBalanceType: val })}
+                  menuMinWidth={160}
+                  options={[
+                    { value: 'Debit', label: 'Debit (Dr)', badge: 'Dr', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
+                    { value: 'Credit', label: 'Credit (Cr)', badge: 'Cr', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                  ]}
+                    />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
                 <button
-                  onClick={() => setLedgerToDelete(null)}
-                  className="px-4 py-1.5 border border-gray-300 rounded font-semibold text-gray-700 hover:bg-gray-100"
+                  type="button"
+                  onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
+                  className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleDelete}
-                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-semibold shadow-sm"
+                  type="submit"
+                  className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
                 >
-                  Confirm Delete
+                  Save Ledger
                 </button>
               </div>
+            </form>
             </div>
-          </div>
-        )
-      }
+    </div>
+  )
+}
+
+{/* Confirmation Modal for Delete */ }
+{
+  ledgerToDelete && (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-5 text-xs text-center space-y-3">
+        <Trash2 className="w-10 h-10 text-rose-600 mx-auto" />
+        <div className="font-bold text-sm text-gray-900">Delete Ledger?</div>
+        <p className="text-gray-600">
+          Are you sure you want to delete <span className="font-bold text-[#0D47A1]">{ledgerToDelete.name}</span>?
+          System will prevent deletion if this account has posted vouchers.
+        </p>
+        <div className="flex justify-center space-x-2 pt-2">
+          <button
+            onClick={() => setLedgerToDelete(null)}
+            className="px-4 py-1.5 border border-gray-300 rounded font-semibold text-gray-700 hover:bg-gray-100"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDelete}
+            className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-semibold shadow-sm"
+          >
+            Confirm Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
     </div >
   );
 };

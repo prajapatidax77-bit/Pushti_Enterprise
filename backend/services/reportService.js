@@ -358,137 +358,137 @@ export class ReportService {
 
     const allRecords = [...billRecords, ...advanceRecords];
 
-        // 4. Consolidate into 1 Single Entry per Party (Supplier / Customer)
-        const partyMap = new Map();
+    // 4. Consolidate into 1 Single Entry per Party (Supplier / Customer)
+    const partyMap = new Map();
 
-        for (const r of allRecords) {
-          const cleanName = (r.partyName || '').trim().replace(/\s+/g, ' ');
-          const pKey = cleanName.toLowerCase();
-          if (!pKey) continue;
+    for (const r of allRecords) {
+      const cleanName = (r.partyName || '').trim().replace(/\s+/g, ' ');
+      const pKey = cleanName.toLowerCase();
+      if (!pKey) continue;
 
-          if (!partyMap.has(pKey)) {
-            partyMap.set(pKey, {
-              _id: r.partyLedgerId ? r.partyLedgerId.toString() : pKey,
-              partyLedgerId: r.partyLedgerId,
-              partyName: cleanName,
-              bills: [],
-              billNos: [],
-              totalAmount: 0,
-              settledAmount: 0,
-              latestBillDate: r.billDate,
-              earliestDueDate: r.dueDate,
-              maxOverdueDays: 0
-            });
-          }
-
-          const pGroup = partyMap.get(pKey);
-          pGroup.bills.push(r);
-          if (r.billNo && !pGroup.billNos.includes(r.billNo)) {
-            pGroup.billNos.push(r.billNo);
-          }
-          pGroup.totalAmount = Math.round((pGroup.totalAmount + (r.totalAmount || 0)) * 100) / 100;
-          pGroup.settledAmount = Math.round((pGroup.settledAmount + (r.settledAmount || 0)) * 100) / 100;
-
-          if (r.billDate && (!pGroup.latestBillDate || new Date(r.billDate) > new Date(pGroup.latestBillDate))) {
-            pGroup.latestBillDate = r.billDate;
-          }
-          if (r.dueDate && (!pGroup.earliestDueDate || new Date(r.dueDate) < new Date(pGroup.earliestDueDate))) {
-            pGroup.earliestDueDate = r.dueDate;
-          }
-          if (r.overdueDays > pGroup.maxOverdueDays) {
-            pGroup.maxOverdueDays = r.overdueDays;
-          }
-        }
-
-        const partyRecords = Array.from(partyMap.values()).map(p => {
-          let pStatus = 'Pending';
-          let pBalance = 0;
-          let pAdvance = 0;
-          let isAdv = false;
-
-          if (p.settledAmount > p.totalAmount) {
-            pAdvance = Math.round((p.settledAmount - p.totalAmount) * 100) / 100;
-            pBalance = 0;
-            pStatus = 'Advance';
-            isAdv = true;
-          } else if (p.settledAmount === p.totalAmount && p.totalAmount > 0) {
-            pBalance = 0;
-            pAdvance = 0;
-            pStatus = 'Paid';
-          } else if (p.settledAmount > 0 && p.settledAmount < p.totalAmount) {
-            pBalance = Math.round((p.totalAmount - p.settledAmount) * 100) / 100;
-            pAdvance = 0;
-            pStatus = 'Partially Paid';
-          } else if (p.totalAmount === 0 && p.settledAmount > 0) {
-            pAdvance = p.settledAmount;
-            pBalance = 0;
-            pStatus = 'Advance';
-            isAdv = true;
-          } else {
-            pBalance = p.totalAmount;
-            pAdvance = 0;
-            pStatus = 'Pending';
-          }
-
-          const billDisplay = p.billNos.length > 0
-            ? p.billNos.join(', ')
-            : (partyType === 'Supplier' ? 'ADVANCE-PAYMENT' : 'ADVANCE-RECEIPT');
-
-          return {
-            _id: p._id,
-            partyLedgerId: p.partyLedgerId,
-            partyName: p.partyName,
-            billNo: billDisplay,
-            billsCount: p.bills.length,
-            billDate: p.latestBillDate,
-            dueDate: p.earliestDueDate,
-            totalAmount: p.totalAmount,
-            settledAmount: p.settledAmount,
-            balanceAmount: pBalance,
-            advanceAmount: pAdvance,
-            overdueDays: p.maxOverdueDays,
-            status: pStatus,
-            isAdvance: isAdv,
-            bills: p.bills
-          };
+      if (!partyMap.has(pKey)) {
+        partyMap.set(pKey, {
+          _id: r.partyLedgerId ? r.partyLedgerId.toString() : pKey,
+          partyLedgerId: r.partyLedgerId,
+          partyName: cleanName,
+          bills: [],
+          billNos: [],
+          totalAmount: 0,
+          settledAmount: 0,
+          latestBillDate: r.billDate,
+          earliestDueDate: r.dueDate,
+          maxOverdueDays: 0
         });
-
-        // 5. Apply statusFilter if specified
-        const filterFn = (r) => {
-          if (!statusFilter || statusFilter === 'All') return true;
-          if (statusFilter === 'Pending') return r.status === 'Pending' || r.status === 'Partially Paid';
-          if (statusFilter === 'Paid') return r.status === 'Paid';
-          if (statusFilter === 'Advance') return r.status === 'Advance';
-          return true;
-        };
-
-        const filteredPartyRecords = partyRecords.filter(filterFn);
-        const filteredBillRecords = allRecords.filter(filterFn);
-
-        const totalPartyInvoiced = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.totalAmount, 0) * 100) / 100;
-        const totalPartySettled = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.settledAmount, 0) * 100) / 100;
-        const totalPartyPending = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.balanceAmount, 0) * 100) / 100;
-        const totalPartyAdvance = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.advanceAmount, 0) * 100) / 100;
-
-        return {
-          partyType,
-          count: filteredPartyRecords.length,
-          totalInvoicedAmount: totalPartyInvoiced,
-          totalSettledAmount: totalPartySettled,
-          totalPendingAmount: totalPartyPending,
-          totalAdvanceAmount: totalPartyAdvance,
-          counts: {
-          all: partyRecords.length,
-            pending: partyRecords.filter(r => r.status === 'Pending' || r.status === 'Partially Paid').length,
-            paid: partyRecords.filter(r => r.status === 'Paid').length,
-            advance: partyRecords.filter(r => r.status === 'Advance').length
-          },
-        records: filteredPartyRecords,
-          partyRecords: filteredPartyRecords,
-          billRecords: filteredBillRecords,
-          detailedBills: allRecords
-        };
       }
+
+      const pGroup = partyMap.get(pKey);
+      pGroup.bills.push(r);
+      if (r.billNo && !pGroup.billNos.includes(r.billNo)) {
+        pGroup.billNos.push(r.billNo);
+      }
+      pGroup.totalAmount = Math.round((pGroup.totalAmount + (r.totalAmount || 0)) * 100) / 100;
+      pGroup.settledAmount = Math.round((pGroup.settledAmount + (r.settledAmount || 0)) * 100) / 100;
+
+      if (r.billDate && (!pGroup.latestBillDate || new Date(r.billDate) > new Date(pGroup.latestBillDate))) {
+        pGroup.latestBillDate = r.billDate;
+      }
+      if (r.dueDate && (!pGroup.earliestDueDate || new Date(r.dueDate) < new Date(pGroup.earliestDueDate))) {
+        pGroup.earliestDueDate = r.dueDate;
+      }
+      if (r.overdueDays > pGroup.maxOverdueDays) {
+        pGroup.maxOverdueDays = r.overdueDays;
+      }
+    }
+
+    const partyRecords = Array.from(partyMap.values()).map(p => {
+      let pStatus = 'Pending';
+      let pBalance = 0;
+      let pAdvance = 0;
+      let isAdv = false;
+
+      if (p.settledAmount > p.totalAmount) {
+        pAdvance = Math.round((p.settledAmount - p.totalAmount) * 100) / 100;
+        pBalance = 0;
+        pStatus = 'Advance';
+        isAdv = true;
+      } else if (p.settledAmount === p.totalAmount && p.totalAmount > 0) {
+        pBalance = 0;
+        pAdvance = 0;
+        pStatus = 'Paid';
+      } else if (p.settledAmount > 0 && p.settledAmount < p.totalAmount) {
+        pBalance = Math.round((p.totalAmount - p.settledAmount) * 100) / 100;
+        pAdvance = 0;
+        pStatus = 'Partially Paid';
+      } else if (p.totalAmount === 0 && p.settledAmount > 0) {
+        pAdvance = p.settledAmount;
+        pBalance = 0;
+        pStatus = 'Advance';
+        isAdv = true;
+      } else {
+        pBalance = p.totalAmount;
+        pAdvance = 0;
+        pStatus = 'Pending';
+      }
+
+      const billDisplay = p.billNos.length > 0
+        ? p.billNos.join(', ')
+        : (partyType === 'Supplier' ? 'ADVANCE-PAYMENT' : 'ADVANCE-RECEIPT');
+
+      return {
+        _id: p._id,
+        partyLedgerId: p.partyLedgerId,
+        partyName: p.partyName,
+        billNo: billDisplay,
+        billsCount: p.bills.length,
+        billDate: p.latestBillDate,
+        dueDate: p.earliestDueDate,
+        totalAmount: p.totalAmount,
+        settledAmount: p.settledAmount,
+        balanceAmount: pBalance,
+        advanceAmount: pAdvance,
+        overdueDays: p.maxOverdueDays,
+        status: pStatus,
+        isAdvance: isAdv,
+        bills: p.bills
+      };
+    });
+
+    // 5. Apply statusFilter if specified
+    const filterFn = (r) => {
+      if (!statusFilter || statusFilter === 'All') return true;
+      if (statusFilter === 'Pending') return r.status === 'Pending' || r.status === 'Partially Paid';
+      if (statusFilter === 'Paid') return r.status === 'Paid';
+      if (statusFilter === 'Advance') return r.status === 'Advance';
+      return true;
+    };
+
+    const filteredPartyRecords = partyRecords.filter(filterFn);
+    const filteredBillRecords = allRecords.filter(filterFn);
+
+    const totalPartyInvoiced = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.totalAmount, 0) * 100) / 100;
+    const totalPartySettled = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.settledAmount, 0) * 100) / 100;
+    const totalPartyPending = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.balanceAmount, 0) * 100) / 100;
+    const totalPartyAdvance = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.advanceAmount, 0) * 100) / 100;
+
+    return {
+      partyType,
+      count: filteredPartyRecords.length,
+      totalInvoicedAmount: totalPartyInvoiced,
+      totalSettledAmount: totalPartySettled,
+      totalPendingAmount: totalPartyPending,
+      totalAdvanceAmount: totalPartyAdvance,
+      counts: {
+        all: partyRecords.length,
+        pending: partyRecords.filter(r => r.status === 'Pending' || r.status === 'Partially Paid').length,
+        paid: partyRecords.filter(r => r.status === 'Paid').length,
+        advance: partyRecords.filter(r => r.status === 'Advance').length
+      },
+      records: filteredPartyRecords,
+      partyRecords: filteredPartyRecords,
+      billRecords: filteredBillRecords,
+      detailedBills: allRecords
+    };
+  }
 
   /**
    * Trial Balance
@@ -879,8 +879,8 @@ export class ReportService {
     const cashBalance = cashLedgers.reduce((acc, l) => acc + (l.balanceType === 'Debit' ? l.currentBalance : -l.currentBalance), 0);
     const bankBalance = bankLedgers.reduce((acc, l) => acc + (l.balanceType === 'Debit' ? l.currentBalance : -l.currentBalance), 0);
 
-    // Recent Transactions
-    const allRecent = await getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1 });
+    // Recent Transactions: latest entries first, capped at 10
+    const allRecent = await getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1, _id: -1 });
     const recentTransactions = allRecent.slice(0, 10);
 
     return {

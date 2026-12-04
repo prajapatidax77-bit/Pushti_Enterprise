@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 
 const PaymentVoucher = () => {
   const navigate = useNavigate();
@@ -327,8 +328,8 @@ const PaymentVoucher = () => {
                   <div>
                     <span>Current Balance: </span>
                     <span className={`font-bold px-2 py-0.5 rounded border ${selectedBank.balanceType === 'Credit' && selectedBank.currentBalance > 0
-                        ? 'text-rose-700 bg-rose-50 border-rose-200'
-                        : 'text-sky-800 bg-sky-50 border-sky-200'
+                      ? 'text-rose-700 bg-rose-50 border-rose-200'
+                      : 'text-sky-800 bg-sky-50 border-sky-200'
                       }`}>
                       {selectedBank.balanceType === 'Credit' && selectedBank.currentBalance > 0 ? '-' : ''}
                       {formatCurrency(selectedBank.currentBalance)} {selectedBank.balanceType || 'Dr'}
@@ -359,19 +360,22 @@ const PaymentVoucher = () => {
               )}
             </div>
 
-            <select
+            <SearchableSelect
               required
+              accent="amber"
               value={selectedBankId}
-              onChange={(e) => handleBankChange(e.target.value)}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-xs font-semibold text-gray-900 bg-[#FFFEFA] focus:outline-none focus:border-[#1976D2]"
-            >
-              <option value="">-- Select Cash or Bank Account --</option>
-              {cashBankLedgers.map(l => (
-                <option key={l._id} value={l._id}>
-                  {l.name} &bull; Available: {l.balanceType === 'Credit' && l.currentBalance > 0 ? '-' : ''}{formatCurrency(l.currentBalance)} {l.balanceType}
-                </option>
-              ))}
-            </select>
+            onChange={(val) => handleBankChange(val)}
+            placeholder="-- Select Cash or Bank Account --"
+            searchPlaceholder="Search cash or bank account..."
+            className="bg-[#FFFEFA]"
+            options={cashBankLedgers.map(l => ({
+              value: l._id,
+              label: l.name,
+              sublabel: l.groupName,
+              badge: `${l.balanceType === 'Credit' && l.currentBalance > 0 ? '-' : ''}${formatCurrency(l.currentBalance)} ${l.balanceType}`,
+              badgeColor: 'bg-amber-50 text-amber-800 border-amber-200'
+            }))}
+            />
           </div>
 
           {/* Party (Supplier / Expense) & Amount Section */}
@@ -384,40 +388,47 @@ const PaymentVoucher = () => {
                     Particulars / Party Name <span className="text-rose-600">*</span>
                   </label>
                 </div>
-                <select
+                <SearchableSelect
                   required
+                  accent="amber"
                   value={selectedPartyId}
-                  onChange={(e) => handlePartyChange(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-xs font-semibold text-gray-900 bg-[#FFFEFA] focus:outline-none focus:border-[#1976D2]"
-                >
-                  <option value="">-- Select Supplier or Expense Head --</option>
-                  <optgroup label="Sundry Creditors (Suppliers)">
-                    {partyLedgers.filter(l => l.groupName === 'Sundry Creditors' || l.ledgerType === 'Supplier').map(p => (
-                      <option key={p._id} value={p._id}>
-                        {p.name} &bull; Bal: {formatCurrency(p.currentBalance)} {p.balanceType}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Direct / Indirect Expenses">
-                    {partyLedgers.filter(l => l.groupName.includes('Expenses') || l.ledgerType === 'Expense').map(p => (
-                      <option key={p._id} value={p._id}>
-                        {p.name} ({p.groupName})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Other Account Heads">
-                    {partyLedgers.filter(l =>
+                onChange={(val) => handlePartyChange(val)}
+                placeholder="-- Select Supplier or Expense Head --"
+                searchPlaceholder="Search supplier or expense ledger..."
+                className="bg-[#FFFEFA]"
+                options={[
+                  ...partyLedgers
+                    .filter(l => l.groupName === 'Sundry Creditors' || l.ledgerType === 'Supplier')
+                    .map(p => ({
+                      value: p._id,
+                      label: p.name,
+                      group: 'Sundry Creditors (Suppliers)',
+                      badge: `${formatCurrency(p.currentBalance)} ${p.balanceType}`,
+                      badgeColor: 'bg-rose-50 text-rose-700 border-rose-200'
+                    })),
+                  ...partyLedgers
+                    .filter(l => l.groupName.includes('Expenses') || l.ledgerType === 'Expense')
+                    .map(p => ({
+                      value: p._id,
+                      label: p.name,
+                      sublabel: p.groupName,
+                      group: 'Direct / Indirect Expenses'
+                    })),
+                  ...partyLedgers
+                    .filter(l =>
                       l.groupName !== 'Sundry Creditors' &&
                       l.ledgerType !== 'Supplier' &&
                       !l.groupName.includes('Expenses') &&
                       l.ledgerType !== 'Expense'
-                    ).map(p => (
-                      <option key={p._id} value={p._id}>
-                        {p.name} ({p.groupName})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                    )
+                    .map(p => ({
+                      value: p._id,
+                      label: p.name,
+                      sublabel: p.groupName,
+                      group: 'Other Account Heads'
+                    }))
+                ]}
+                />
 
                 {/* Real-time Party Balance & Party-wise Quick Select */}
                 {selectedParty && (
@@ -474,131 +485,136 @@ const PaymentVoucher = () => {
             <div className="pt-3 border-t border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-gray-700 text-[11px] mb-1">Settlement / Reference Mode</label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  searchable={false}
+                  accent="amber"
                   value={referenceType}
-                  onChange={(e) => {
-                    const newType = e.target.value;
-                    setReferenceType(newType);
-                    if (newType === 'Party-wise') {
-                      setSelectedBillId('');
+                    onChange = {(newType) => {
+                  setReferenceType(newType);
+                if (newType === 'Party-wise') {
+                  setSelectedBillId('');
                       const total = pendingBills.reduce((sum, b) => sum + (Number(b.balanceAmount) || 0), 0);
                       if (total > 0) setAmount(Math.round(total * 100) / 100);
                       else if (selectedParty?.currentBalance > 0) setAmount(selectedParty.currentBalance);
                     }
                   }}
-                  className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-medium"
-                >
-                  <option value="Party-wise">Party-wise Settlement (All Bills / Party Balance)</option>
-                  <option value="Against Ref">Against Ref (Single Bill)</option>
-                  <option value="Advance">Advance Payment</option>
-                  <option value="On Account">On Account</option>
-                </select>
-              </div>
+              menuMinWidth={240}
+              options={[
+                { value: 'Party-wise', label: 'Party-wise Settlement', sublabel: 'All Bills / Party Balance' },
+                { value: 'Against Ref', label: 'Against Ref', sublabel: 'Single Bill' },
+                { value: 'Advance', label: 'Advance Payment' },
+                { value: 'On Account', label: 'On Account' }
+              ]}
+                />
+            </div>
 
-              {referenceType === 'Against Ref' && pendingBills.length > 0 ? (
-                <div className="md:col-span-2">
-                  <label className="block font-semibold text-gray-700 text-[11px] mb-1">Select Bill (or choose Party Total)</label>
-                  <select
-                    value={selectedBillId}
-                    onChange={(e) => handleBillSelect(e.target.value)}
-                    className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-mono"
-                  >
-                    <option value="">
-                      -- Party-wise Total: {formatCurrency(pendingBills.reduce((s, b) => s + (Number(b.balanceAmount) || 0), 0))} (All {pendingBills.length} Bills) --
-                    </option>
-                    {pendingBills.map(b => (
-                      <option key={b._id} value={b._id}>
-                        Bill: {b.billNo} | Pending Due: {formatCurrency(b.balanceAmount)} (Total: {formatCurrency(b.totalAmount)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="md:col-span-2">
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="font-semibold text-gray-700 text-[11px]">Reference / Cheque / UTR / Transaction No.</label>
-                    {referenceType === 'Party-wise' && pendingBills.length > 0 && (
-                      <span className="text-[10px] text-blue-700 font-medium">
-                        Cascades across all {pendingBills.length} pending bill(s) FIFO
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="e.g. NEFT-9928174 or Chq 00123 (Optional)"
-                    value={referenceNo}
-                    onChange={(e) => setReferenceNo(e.target.value)}
-                    className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-mono uppercase"
+            {referenceType === 'Against Ref' && pendingBills.length > 0 ? (
+              <div className="md:col-span-2">
+                <label className="block font-semibold text-gray-700 text-[11px] mb-1">Select Bill (or choose Party Total)</label>
+                  <SearchableSelect
+                  size="sm"
+                  accent="amber"
+                  value={selectedBillId}
+                onChange={(val) => handleBillSelect(val)}
+                emptyOptionLabel={`Party-wise Total: ${formatCurrency(pendingBills.reduce((s, b) => s + (Number(b.balanceAmount) || 0), 0))} (All ${pendingBills.length} Bills)`}
+                placeholder="Select Bill"
+                searchPlaceholder="Search bill number..."
+                options={pendingBills.map(b => ({
+                  value: b._id,
+                  label: `Bill: ${b.billNo}`,
+                  sublabel: `Total: ${formatCurrency(b.totalAmount)}`,
+                  badge: `Due: ${formatCurrency(b.balanceAmount)}`,
+                  badgeColor: 'bg-rose-50 text-rose-700 border-rose-200'
+                }))}
                   />
+              </div>
+            ) : (
+              <div className="md:col-span-2">
+                <div className="flex justify-between items-center mb-1">
+                  <label className="font-semibold text-gray-700 text-[11px]">Reference / Cheque / UTR / Transaction No.</label>
+                  {referenceType === 'Party-wise' && pendingBills.length > 0 && (
+                    <span className="text-[10px] text-blue-700 font-medium">
+                      Cascades across all {pendingBills.length} pending bill(s) FIFO
+                    </span>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Double-Entry Preview Box */}
-          <div className="bg-white p-3 rounded border border-[#FFF1B8] text-xs">
-            <div className="font-semibold text-gray-700 uppercase tracking-wide text-[11px] mb-2 flex items-center space-x-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Accounting Entry Preview</span>
-            </div>
-            <div className="space-y-1 font-mono">
-              <div className="flex justify-between text-blue-900 bg-blue-50/50 p-1.5 rounded">
-                <span>Dr. {selectedParty ? selectedParty.name : '[Party / Expense Account]'}</span>
-                <span className="font-bold">{formatCurrency(amount || 0)}</span>
+                <input
+                  type="text"
+                  placeholder="e.g. NEFT-9928174 or Chq 00123 (Optional)"
+                  value={referenceNo}
+                  onChange={(e) => setReferenceNo(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-mono uppercase"
+                />
               </div>
-              <div className="flex justify-between text-amber-900 bg-amber-50/50 p-1.5 rounded pl-6">
-                <span>To {selectedBank ? selectedBank.name : '[Cash / Bank Account]'} (Cr.)</span>
-                <span className="font-bold">{formatCurrency(amount || 0)}</span>
-              </div>
-            </div>
+            )}
           </div>
-
-          {/* Narration */}
-          <div className="bg-white p-3 rounded border border-[#FFF1B8] space-y-1">
-            <label className="block font-semibold text-gray-700 text-[11px] uppercase tracking-wide">
-              Narration:
-            </label>
-            <textarea
-              rows="2"
-              value={narration}
-              onChange={(e) => setNarration(e.target.value)}
-              placeholder="Enter narration (optional)..."
-              className="w-full border border-gray-300 rounded p-2 text-xs focus:outline-none focus:border-[#1976D2]"
-            ></textarea>
-          </div>
-
-          {/* Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate('/reports/payment-register')}
-              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
-            >
-              View Payment Register
-            </button>
-
-            <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
-              >
-                Cancel [Esc]
-              </button>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
-              >
-                <Save className="w-4 h-4" />
-                <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Payment' : 'Save Payment [Ctrl+A]')}</span>
-              </button>
-            </div>
-          </div>
-        </form>
       </div>
-    </div>
+
+      {/* Double-Entry Preview Box */}
+      <div className="bg-white p-3 rounded border border-[#FFF1B8] text-xs">
+        <div className="font-semibold text-gray-700 uppercase tracking-wide text-[11px] mb-2 flex items-center space-x-1.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>Accounting Entry Preview</span>
+        </div>
+        <div className="space-y-1 font-mono">
+          <div className="flex justify-between text-blue-900 bg-blue-50/50 p-1.5 rounded">
+            <span>Dr. {selectedParty ? selectedParty.name : '[Party / Expense Account]'}</span>
+            <span className="font-bold">{formatCurrency(amount || 0)}</span>
+          </div>
+          <div className="flex justify-between text-amber-900 bg-amber-50/50 p-1.5 rounded pl-6">
+            <span>To {selectedBank ? selectedBank.name : '[Cash / Bank Account]'} (Cr.)</span>
+            <span className="font-bold">{formatCurrency(amount || 0)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Narration */}
+      <div className="bg-white p-3 rounded border border-[#FFF1B8] space-y-1">
+        <label className="block font-semibold text-gray-700 text-[11px] uppercase tracking-wide">
+          Narration:
+        </label>
+        <textarea
+          rows="2"
+          value={narration}
+          onChange={(e) => setNarration(e.target.value)}
+          placeholder="Enter narration (optional)..."
+          className="w-full border border-gray-300 rounded p-2 text-xs focus:outline-none focus:border-[#1976D2]"
+        ></textarea>
+      </div>
+
+      {/* Buttons */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
+        <button
+          type="button"
+          onClick={() => navigate('/reports/payment-register')}
+          className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
+        >
+          View Payment Register
+        </button>
+
+        <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
+          >
+            Cancel [Esc]
+          </button>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
+          >
+            <Save className="w-4 h-4" />
+            <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Payment' : 'Save Payment [Ctrl+A]')}</span>
+          </button>
+        </div>
+      </div>
+    </form>
+      </div >
+    </div >
   );
 };
 

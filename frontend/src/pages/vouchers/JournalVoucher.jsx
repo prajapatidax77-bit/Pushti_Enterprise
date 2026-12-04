@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 
 const JournalVoucher = () => {
   const navigate = useNavigate();
@@ -253,19 +254,21 @@ const JournalVoucher = () => {
 
                       {/* Ledger Selection with balance */}
                       <td className="p-2">
-                        <select
+                        <SearchableSelect
+                          size="sm"
                           required
                           value={row.ledger}
-                          onChange={(e) => handleRowChange(idx, 'ledger', e.target.value)}
-                          className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs font-semibold text-gray-900 bg-white focus:outline-none focus:border-[#1976D2]"
-                        >
-                          <option value="">-- Select Ledger Account --</option>
-                          {ledgers.map(l => (
-                            <option key={l._id} value={l._id}>
-                              {l.name} [{l.groupName}] &bull; Bal: {formatCurrency(l.currentBalance)} {l.balanceType}
-                            </option>
-                          ))}
-                        </select>
+                        onChange={(val) => handleRowChange(idx, 'ledger', val)}
+                        placeholder="-- Select Ledger Account --"
+                        searchPlaceholder="Search ledger name or group..."
+                        menuMinWidth={300}
+                        options={ledgers.map(l => ({
+                          value: l._id,
+                          label: l.name,
+                          sublabel: l.groupName,
+                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                        }))}
+                        />
                         {selectedLedgerObj && (
                           <div className="text-[10px] text-gray-500 font-mono mt-0.5 pl-1">
                             Current Balance: {formatCurrency(selectedLedgerObj.currentBalance)} {selectedLedgerObj.balanceType}

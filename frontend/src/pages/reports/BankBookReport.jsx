@@ -158,13 +158,13 @@ const BankBookReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="no-print bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-sky-50 text-sky-700 rounded border border-sky-100 shrink-0">
             <Landmark className="w-5 h-5 text-sky-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Bank Book (All Bank Accounts Statement)
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -206,7 +206,7 @@ const BankBookReport = () => {
       />
 
       {/* Data Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tally-table w-full min-w-[700px]">
             <thead>
@@ -240,7 +240,7 @@ const BankBookReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="10" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading Bank Book...
                   </td>
                 </tr>
@@ -265,7 +265,7 @@ const BankBookReport = () => {
                     <td className="text-right font-mono font-bold text-rose-800">
                       {r.payments > 0 ? formatCurrency(r.payments) : '-'}
                     </td>
-                    <td className="text-right font-mono font-bold text-[#0D47A1]">
+                    <td className="text-right font-mono font-bold text-indigo-950">
                       {formatCurrency(r.runningBalance)} {r.balanceType}
                     </td>
                     <td className="text-center no-print">
@@ -289,7 +289,7 @@ const BankBookReport = () => {
             </tbody>
             {data && (
               <tfoot>
-                <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-indigo-50/80 font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="6" className="p-2.5 text-right uppercase text-gray-700 whitespace-nowrap">
                     Total Deposits / Withdrawals & Closing Bank Balance:
                   </td>

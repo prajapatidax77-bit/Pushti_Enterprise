@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { formatCurrency, formatDate } from '../utils/formatters';
-import { 
-  TrendingUp, 
-  ShoppingBag, 
-  CreditCard, 
-  Wallet, 
-  AlertCircle, 
-  Landmark, 
-  PlusCircle, 
-  FileText, 
+import {
+  TrendingUp,
+  ShoppingBag,
+  CreditCard,
+  Wallet,
+  AlertCircle,
+  Landmark,
+  PlusCircle,
+  FileText,
   ArrowRight,
   Eye,
   RefreshCw
@@ -247,45 +247,45 @@ const Dashboard = () => {
             </thead>
             <tbody>
               {summary?.recentTransactions && summary.recentTransactions.length > 0 ? (
-                summary.recentTransactions.map((v) => {
-                  const typeColors = {
-                    Purchase: 'bg-rose-100 text-rose-800 border-rose-300',
-                    Sales: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-                    Payment: 'bg-amber-100 text-amber-800 border-amber-300',
-                    Receipt: 'bg-teal-100 text-teal-800 border-teal-300',
-                    Journal: 'bg-purple-100 text-purple-800 border-purple-300'
-                  }[v.voucherType] || 'bg-gray-100 text-gray-800 border-gray-300';
+                  summary.recentTransactions.slice(0, 10).map((v) => {
+                    const typeColors = {
+                      Purchase: 'bg-rose-100 text-rose-800 border-rose-300',
+                      Sales: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                      Payment: 'bg-amber-100 text-amber-800 border-amber-300',
+                      Receipt: 'bg-teal-100 text-teal-800 border-teal-300',
+                      Journal: 'bg-purple-100 text-purple-800 border-purple-300'
+                    }[v.voucherType] || 'bg-gray-100 text-gray-800 border-gray-300';
 
-                  return (
-                    <tr key={v._id}>
-                      <td className="font-mono text-gray-600">{formatDate(v.date)}</td>
-                      <td>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase border ${typeColors}`}>
-                          {v.voucherType}
-                        </span>
-                      </td>
-                      <td className="font-mono font-bold text-blue-900">{v.voucherNumber}</td>
-                      <td>
-                        <div className="font-medium text-gray-900">{v.partyName || '-'}</div>
-                      </td>
-                      <td className="text-right font-mono font-semibold text-gray-900">
-                        {formatCurrency(v.totalDebit)}
-                      </td>
-                      <td className="text-right font-mono font-semibold text-gray-900">
-                        {formatCurrency(v.totalCredit)}
-                      </td>
-                      <td className="text-center">
-                        <button
-                          onClick={() => setViewVoucher(v)}
-                          className="p-1 rounded text-sky-700 hover:bg-sky-50"
-                          title="Preview & Print Voucher"
-                        >
-                          <Eye className="w-4 h-4 inline" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                    return (
+                      <tr key={v._id}>
+                        <td className="font-mono text-gray-600">{formatDate(v.date)}</td>
+                        <td>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase border ${typeColors}`}>
+                            {v.voucherType}
+                          </span>
+                        </td>
+                        <td className="font-mono font-bold text-blue-900">{v.voucherNumber}</td>
+                        <td>
+                          <div className="font-medium text-gray-900">{v.partyName || '-'}</div>
+                        </td>
+                        <td className="text-right font-mono font-semibold text-gray-900">
+                          {formatCurrency(v.totalDebit)}
+                        </td>
+                        <td className="text-right font-mono font-semibold text-gray-900">
+                          {formatCurrency(v.totalCredit)}
+                        </td>
+                        <td className="text-center">
+                          <button
+                            onClick={() => setViewVoucher(v)}
+                            className="p-1 rounded text-sky-700 hover:bg-sky-50"
+                            title="Preview & Print Voucher"
+                          >
+                            <Eye className="w-4 h-4 inline" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
               ) : (
                 <tr>
                   <td colSpan="7" className="text-center py-6 text-gray-500">

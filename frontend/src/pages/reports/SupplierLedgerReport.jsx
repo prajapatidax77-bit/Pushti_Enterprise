@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatt
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 import { BookOpen, Eye, RefreshCw } from 'lucide-react';
 
 const SupplierLedgerReport = () => {
@@ -114,11 +115,11 @@ const SupplierLedgerReport = () => {
   return (
     <div className="space-y-4">
       {/* Title & Supplier Selector */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-2">
           <BookOpen className="w-5 h-5 text-amber-600" />
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Supplier Ledger &bull; Statement of Account
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -128,31 +129,30 @@ const SupplierLedgerReport = () => {
         </div>
 
         <div className="flex items-center space-x-2 text-xs">
-          <span className="font-semibold text-gray-700">Select Supplier:</span>
-          <select
-            value={selectedLedgerId}
-            onChange={(e) => {
-              setSelectedLedgerId(e.target.value);
-              setSearchParams({ ledgerId: e.target.value });
-            }}
-            className="border border-[#D6D6D6] rounded px-3 py-1.5 text-xs font-bold text-[#0D47A1] bg-white focus:outline-none focus:border-[#1976D2] min-w-[220px]"
-          >
-            {suppliers.length === 0 ? (
-              <option value="">No Supplier Ledgers Found</option>
-            ) : (
-              suppliers.map(s => (
-                <option key={s._id} value={s._id}>
-                  {s.name}
-                </option>
-              ))
-            )}
-          </select>
+          <span className="font-semibold text-gray-700 whitespace-nowrap">Select Supplier:</span>
+          <div className="min-w-[240px]">
+            <SearchableSelect
+              size="sm"
+              value={selectedLedgerId}
+              onChange={(val) => {
+                setSelectedLedgerId(val);
+                setSearchParams({ ledgerId: val });
+              }}
+              placeholder={suppliers.length === 0 ? 'No Supplier Ledgers Found' : '-- Select Supplier --'}
+              searchPlaceholder="Search supplier..."
+              options={suppliers.map((s) => ({
+                value: s._id,
+                label: s.name,
+                badge: s.currentBalance !== undefined ? `${formatCurrency(s.currentBalance)} ${s.balanceType || 'Cr'}` : undefined
+              }))}
+            />
+          </div>
         </div>
       </div>
 
       {/* Supplier Information Card */}
       {report?.ledger && (
-        <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-mono">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-mono">
           <div>
             <span className="text-gray-500 block text-[10px] uppercase font-sans">Account Head</span>
             <span className="font-bold text-gray-900">{report.ledger.name}</span>
@@ -191,7 +191,7 @@ const SupplierLedgerReport = () => {
       />
 
       {/* Ledger Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tally-table">
             <thead>
@@ -228,7 +228,7 @@ const SupplierLedgerReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="9" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading statement of account...
                   </td>
                 </tr>
@@ -274,14 +274,14 @@ const SupplierLedgerReport = () => {
             </tbody>
             {report && (
               <tfoot>
-                <tr className="bg-[#FFF0F3] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-[#FFF0F3] font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700">
                     Total Transactions & Closing Balance:
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(report.totalDebit)}
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(report.totalCredit)}
                   </td>
                   <td className="p-2.5 text-right font-mono text-sm text-rose-900">

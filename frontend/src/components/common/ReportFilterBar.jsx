@@ -1,14 +1,15 @@
 import React from 'react';
-import { 
-  Search, 
-  Calendar, 
-  Printer, 
-  FileSpreadsheet, 
-  FileText, 
+import {
+  Search,
+  Calendar,
+  Printer,
+  FileSpreadsheet,
+  FileText,
   RotateCcw,
   Filter
 } from 'lucide-react';
 import { formatInputDate } from '../../utils/formatters';
+import SearchableSelect from './SearchableSelect';
 
 const ReportFilterBar = ({
   startDate,
@@ -165,18 +166,21 @@ const ReportFilterBar = ({
         {showPartyFilter && setSelectedParty && (
           <div className="flex items-center space-x-2 w-full sm:w-auto">
             <span className="font-semibold text-gray-700 whitespace-nowrap">{partyLabel}:</span>
-            <select
-              value={selectedParty || ''}
-              onChange={(e) => setSelectedParty(e.target.value)}
-              className="border border-[#D6D6D6] rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#1976D2] bg-white w-full sm:w-auto min-w-[180px]"
-            >
-              <option value="">All Parties</option>
-              {partyOptions.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <div className="w-full sm:w-auto min-w-[200px]">
+              <SearchableSelect
+                size="sm"
+                value={selectedParty || ''}
+                onChange={(val) => setSelectedParty(val)}
+                clearable
+                emptyOptionLabel="All Parties"
+                placeholder="All Parties"
+                searchPlaceholder={`Search ${partyLabel.toLowerCase()}...`}
+                options={partyOptions.map((p) => ({
+                  value: p._id,
+                  label: p.name
+                }))}
+              />
+            </div>
           </div>
         )}
       </div>

@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatt
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import SearchableSelect from '../../components/common/SearchableSelect';
 import { ClipboardList, Eye, Pencil, Trash2, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -122,13 +123,13 @@ const DayBookReport = () => {
   return (
     <div className="space-y-4">
       {/* Page Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="no-print bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-blue-50 text-blue-700 rounded border border-blue-100 shrink-0">
             <ClipboardList className="w-5 h-5 text-blue-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Day Book Report
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -139,18 +140,23 @@ const DayBookReport = () => {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-gray-700 whitespace-nowrap">Filter by Type:</span>
-          <select
-            value={voucherType}
-            onChange={(e) => setVoucherType(e.target.value)}
-            className="border border-[#D6D6D6] rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#1976D2] bg-white font-medium"
-          >
-            <option value="All">All Vouchers</option>
-            <option value="Purchase">Purchase [F9]</option>
-            <option value="Sales">Sales [F8]</option>
-            <option value="Payment">Payment [F5]</option>
-            <option value="Receipt">Receipt [F6]</option>
-            <option value="Journal">Journal [F7]</option>
-          </select>
+          <div className="min-w-[180px]">
+            <SearchableSelect
+              size="sm"
+              searchable={false}
+              value={voucherType}
+              onChange={(val) => setVoucherType(val)}
+              menuMinWidth={190}
+              options={[
+                { value: 'All', label: 'All Vouchers' },
+                { value: 'Purchase', label: 'Purchase', badge: 'F9' },
+                { value: 'Sales', label: 'Sales', badge: 'F8' },
+                { value: 'Payment', label: 'Payment', badge: 'F5' },
+                { value: 'Receipt', label: 'Receipt', badge: 'F6' },
+                { value: 'Journal', label: 'Journal', badge: 'F7' }
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -175,7 +181,7 @@ const DayBookReport = () => {
       />
 
       {/* Report Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
           <table className="tally-table w-full min-w-[700px]">
             <thead>
@@ -194,7 +200,7 @@ const DayBookReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="8" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading Day Book...
                   </td>
                 </tr>
@@ -265,14 +271,14 @@ const DayBookReport = () => {
             </tbody>
             {filteredRecords.length > 0 && (
               <tfoot>
-                <tr className="bg-[#E8EEF5] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-indigo-50/80 font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700">
                     Total Transactions ({filteredRecords.length}):
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(data?.totalDebit)}
                   </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                  <td className="p-2.5 text-right font-mono text-sm text-indigo-950">
                     {formatCurrency(data?.totalCredit)}
                   </td>
                   <td className="no-print"></td>

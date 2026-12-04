@@ -68,13 +68,13 @@ const ProfitLossReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-emerald-50 text-emerald-700 rounded border border-emerald-100 shrink-0">
             <TrendingUp className="w-5 h-5 text-emerald-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Trading and Profit & Loss Statement
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -109,21 +109,21 @@ const ProfitLossReport = () => {
 
       {/* Tally Style 2-Column Trading & P&L Statement */}
       {loading ? (
-        <div className="bg-white p-8 rounded border border-[#D6D6D6] text-center text-gray-500 text-xs">
-          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#1976D2]" />
+        <div className="bg-white p-8 rounded-2xl border border-slate-200/90 shadow-sm text-center text-gray-500 text-xs">
+          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-600" />
           <span>Calculating Profit & Loss Statement...</span>
         </div>
       ) : (
-        <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-x-auto text-xs">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-x-auto text-xs">
           <div className="min-w-[760px]">
             {/* Header */}
-            <div className="grid grid-cols-2 bg-[#E8EEF5] border-b border-[#D6D6D6] font-bold text-[#0D47A1]">
-              <div className="p-2.5 border-r border-[#D6D6D6]">Particulars (Expenses / Debits)</div>
+            <div className="grid grid-cols-2 bg-indigo-50/80 border-b border-slate-200 font-bold text-indigo-950">
+              <div className="p-2.5 border-r border-slate-200">Particulars (Expenses / Debits)</div>
               <div className="p-2.5">Particulars (Incomes / Credits)</div>
             </div>
 
           {/* Section 1: Trading Account */}
-          <div className="grid grid-cols-2 divide-x divide-[#D6D6D6] border-b-2 border-gray-400">
+          <div className="grid grid-cols-2 divide-x divide-slate-200 border-b-2 border-gray-400">
             {/* Left: Purchases & Direct Expenses */}
             <div className="p-4 space-y-3">
               <div className="font-bold text-gray-800 uppercase tracking-wide border-b border-gray-100 pb-1">
@@ -198,7 +198,7 @@ const ProfitLossReport = () => {
           </div>
 
           {/* Section 2: Profit & Loss Account */}
-          <div className="grid grid-cols-2 divide-x divide-[#D6D6D6]">
+          <div className="grid grid-cols-2 divide-x divide-slate-200">
             {/* Left: Indirect Expenses & Net Profit */}
             <div className="p-4 space-y-3">
               <div className="font-bold text-gray-800 uppercase tracking-wide border-b border-gray-100 pb-1">

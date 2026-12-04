@@ -122,13 +122,13 @@ const ReceiptRegisterReport = () => {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="no-print bg-white p-3.5 rounded border border-[#D6D6D6] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="no-print bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-2">
           <div className="p-2 bg-teal-50 text-teal-700 rounded border border-teal-100 shrink-0">
             <Wallet className="w-5 h-5 text-teal-600" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide">
+            <h1 className="text-sm font-bold text-indigo-950 uppercase tracking-wide">
               Receipt Register
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -143,7 +143,7 @@ const ReceiptRegisterReport = () => {
           </div>
           <button
             onClick={() => navigate('/vouchers/receipt')}
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow transition-colors uppercase tracking-wider cursor-pointer"
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded text-xs font-bold shadow transition-colors uppercase tracking-wider cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Receipt</span>
@@ -172,7 +172,7 @@ const ReceiptRegisterReport = () => {
       />
 
       {/* Data Table */}
-      <div className="bg-white rounded border border-[#D6D6D6] shadow-sm overflow-hidden print:border-none print:shadow-none">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
           <table className="tally-table w-full min-w-[700px]">
             <thead>
@@ -190,7 +190,7 @@ const ReceiptRegisterReport = () => {
               {loading ? (
                 <tr>
                   <td colSpan="7" className="text-center py-6 text-gray-500">
-                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#1976D2]" />
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-indigo-600" />
                     Loading Receipt Register...
                   </td>
                 </tr>
@@ -244,7 +244,7 @@ const ReceiptRegisterReport = () => {
             </tbody>
             {filteredRecords.length > 0 && (
               <tfoot>
-                <tr className="bg-[#E0F2F1] font-bold border-t-2 border-[#D6D6D6] text-xs">
+                <tr className="bg-[#E0F2F1] font-bold border-t-2 border-slate-200 text-xs">
                   <td colSpan="5" className="p-2.5 text-right uppercase text-gray-700">
                     Grand Total Receipts ({filteredRecords.length}):
                   </td>
