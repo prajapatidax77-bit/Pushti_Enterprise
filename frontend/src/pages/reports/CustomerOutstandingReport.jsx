@@ -445,7 +445,7 @@ const CustomerOutstandingReport = () => {
                                         <td className="p-1.5 text-right font-mono text-emerald-700">{formatCurrency(sub.settledAmount)}</td>
                                         <td className="p-1.5 text-right font-mono font-bold">
                                           {subAdv ? (
-                                            <span className="text-purple-700 font-bold">Adv: {formatCurrency(sub.advanceAmount || (sub.settledAmount - sub.totalAmount))}</span>
+                                            <span className="text-purple-700 font-bold"> {formatCurrency(sub.advanceAmount || (sub.settledAmount - sub.totalAmount))}</span>
                                           ) : subPaid ? (
                                             <span className="text-emerald-700 font-bold">{formatCurrency(0)}</span>
                                           ) : (

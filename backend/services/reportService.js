@@ -227,13 +227,16 @@ export class ReportService {
    * Outstanding Report (Customer / Supplier)
    */
   static async getOutstanding(partyType, partyLedgerId = null, statusFilter = 'All') {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const isCustomer = partyType === 'Customer';
+
     // 1. Reconcile party bills with actual payments first
     if (partyLedgerId) {
       await AccountingEngine.reconcilePartyBills(partyLedgerId);
     } else {
       const parties = await Ledger.find({
         $or: [
-          { groupName: partyType === 'Customer' ? 'Sundry Debtors' : 'Sundry Creditors' },
+          { groupName: isCustomer ? 'Sundry Debtors' : 'Sundry Creditors' },
           { ledgerType: partyType }
         ]
       });
@@ -242,44 +245,247 @@ export class ReportService {
       }
     }
 
-    // 2. Fetch all bills for partyType (do NOT filter out Settled/Paid bills)
-    const query = { partyType };
+    // 2. Fetch target party ledgers, bills, payment/receipt vouchers, and journal vouchers
+    const targetPartiesQuery = partyLedgerId
+      ? { _id: partyLedgerId }
+      : {
+        $or: [
+          { groupName: isCustomer ? 'Sundry Debtors' : 'Sundry Creditors' },
+          { ledgerType: partyType }
+        ]
+      };
+
+    const billQuery = { partyType };
     if (partyLedgerId) {
-      query.partyLedgerId = partyLedgerId;
+      billQuery.partyLedgerId = partyLedgerId;
     }
 
-    const bills = await BillReference.find(query).sort({ billDate: -1, createdAt: -1 });
+    const voucherQuery = { status: 'Posted' };
+    if (partyLedgerId) {
+      voucherQuery.partyLedger = partyLedgerId;
+    }
+
+    const [targetParties, bills, settlementVouchers, journalVouchers] = await Promise.all([
+      Ledger.find(targetPartiesQuery).sort({ name: 1 }),
+      BillReference.find(billQuery).sort({ billDate: 1, createdAt: 1 }),
+      isCustomer
+        ? ReceiptVoucher.find(voucherQuery).sort({ date: 1, createdAt: 1 })
+        : PaymentVoucher.find(voucherQuery).sort({ date: 1, createdAt: 1 }),
+      JournalVoucher.find({ status: 'Posted' }).sort({ date: 1, createdAt: 1 })
+    ]);
+
     const now = new Date();
+    const allRecords = [];
+    const matchedBillIds = new Set();
 
-    let totalInvoicedAmount = 0;
-    let totalSettledAmount = 0;
-    let totalPendingAmount = 0;
-    let totalAdvanceAmount = 0;
+    // 3. Build consolidated & bill-wise records per party including Opening Balance & Journal entries
+    for (const p of targetParties) {
+      const pIdStr = p._id.toString();
+      const cleanPName = (p.name || '').trim().toLowerCase();
 
-    const billRecords = bills.map(b => {
+      const openingAmt = Number(p.openingBalance) || 0;
+      const openingType = p.openingBalanceType || (isCustomer ? 'Debit' : 'Credit');
+      const openingDue = isCustomer
+        ? (openingType === 'Debit' && openingAmt > 0 ? round2(openingAmt) : 0)
+        : (openingType === 'Credit' && openingAmt > 0 ? round2(openingAmt) : 0);
+      const openingAdv = isCustomer
+        ? (openingType === 'Credit' && openingAmt > 0 ? round2(openingAmt) : 0)
+        : (openingType === 'Debit' && openingAmt > 0 ? round2(openingAmt) : 0);
+
+      const partyBills = bills.filter(b => {
+        const matchesId = b.partyLedgerId && b.partyLedgerId.toString() === pIdStr;
+        const matchesName = !b.partyLedgerId && b.partyName && b.partyName.trim().toLowerCase() === cleanPName;
+        if (matchesId || matchesName) {
+          matchedBillIds.add(b._id.toString());
+          return true;
+        }
+        return false;
+      });
+
+      const partyVouchers = settlementVouchers.filter(
+        v => v.partyLedger && v.partyLedger.toString() === pIdStr
+      );
+
+      // Build chronological obligations (Opening Due -> Sales/Purchase Bills -> Journal Due entries)
+      const obligations = [];
+
+      if (openingDue > 0) {
+        obligations.push({
+          _id: `op-${p._id}`,
+          partyName: p.name,
+          partyLedgerId: p._id,
+          billNo: 'OPENING-BAL',
+          voucherNumber: 'OPENING-BAL',
+          billDate: p.createdAt || now,
+          dueDate: null,
+          voucherType: 'Opening',
+          totalAmount: openingDue,
+          settledAmount: 0,
+          balanceAmount: openingDue,
+          advanceAmount: 0,
+          overdueDays: 0,
+          isOpening: true
+        });
+      }
+
+      for (const b of partyBills) {
+        const due = b.dueDate || b.billDate;
+        const diffTime = now.getTime() - new Date(due).getTime();
+        const overdueDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+
+        obligations.push({
+          _id: b._id,
+          partyName: p.name || b.partyName,
+          partyLedgerId: b.partyLedgerId || p._id,
+          billNo: b.billNo,
+          voucherNumber: b.voucherNumber || '',
+          billDate: b.billDate,
+          dueDate: b.dueDate,
+          voucherType: b.voucherType,
+          totalAmount: round2(b.totalAmount),
+          settledAmount: 0,
+          balanceAmount: round2(b.totalAmount),
+          advanceAmount: 0,
+          overdueDays
+        });
+      }
+
+      // Include posted Journal entries affecting this party
+      const journalCredits = [];
+      for (const jv of journalVouchers) {
+        for (let idx = 0; idx < (jv.entries || []).length; idx++) {
+          const e = jv.entries[idx];
+          if (getLedgerId(e.ledger) !== pIdStr) continue;
+          const amt = round2(e.amount);
+          if (amt <= 0) continue;
+
+          const increasesDue = isCustomer ? e.entryType === 'Debit' : e.entryType === 'Credit';
+          if (increasesDue) {
+            obligations.push({
+              _id: `jrn-${jv._id}-${idx}`,
+              partyName: p.name,
+              partyLedgerId: p._id,
+              billNo: jv.voucherNumber || 'JOURNAL',
+              voucherNumber: jv.voucherNumber || '',
+              billDate: jv.date || jv.createdAt || now,
+              dueDate: null,
+              voucherType: 'Journal',
+              totalAmount: amt,
+              settledAmount: 0,
+              balanceAmount: amt,
+              advanceAmount: 0,
+              overdueDays: 0
+            });
+          } else {
+            journalCredits.push(amt);
+          }
+        }
+      }
+
+      // Collect settlements: Opening Advance + Journal Credits + Receipt/Payment Vouchers
+      const unallocatedCredits = [];
+      if (openingAdv > 0) unallocatedCredits.push(openingAdv);
+      for (const jc of journalCredits) unallocatedCredits.push(jc);
+
+      for (const v of partyVouchers) {
+        const vAmount = round2(isCustomer ? v.totalCredit : v.totalDebit);
+        if (vAmount <= 0) continue;
+
+        let matchedBill = null;
+        if (v.referenceType === 'Against Ref' && v.againstBillId) {
+          matchedBill = obligations.find(o => !o.isOpening && o._id.toString() === v.againstBillId.toString());
+        }
+        if (!matchedBill && v.referenceType === 'Against Ref' && v.referenceNo) {
+          const cleanRef = v.referenceNo.trim().toLowerCase();
+          matchedBill = obligations.find(o =>
+            !o.isOpening &&
+            ((o.billNo && o.billNo.toLowerCase() === cleanRef) ||
+              (o.voucherNumber && o.voucherNumber.toLowerCase() === cleanRef))
+          );
+        }
+
+        if (matchedBill) {
+          const pendingOnMatched = Math.max(0, round2(matchedBill.totalAmount - matchedBill.settledAmount));
+          const alloc = Math.min(vAmount, pendingOnMatched);
+          matchedBill.settledAmount = round2(matchedBill.settledAmount + alloc);
+          matchedBill.balanceAmount = Math.max(0, round2(matchedBill.totalAmount - matchedBill.settledAmount));
+          const excess = round2(vAmount - alloc);
+          if (excess > 0) {
+            unallocatedCredits.push(excess);
+          }
+        } else {
+          unallocatedCredits.push(vAmount);
+        }
+      }
+
+      // Allocate unallocated credits (Opening Advance, Party-wise Payments/Receipts, etc.) FIFO
+      let remainingCredit = round2(unallocatedCredits.reduce((sum, amt) => sum + amt, 0));
+      for (const o of obligations) {
+        if (remainingCredit <= 0) break;
+        const pendingOnObl = Math.max(0, round2(o.totalAmount - o.settledAmount));
+        if (pendingOnObl > 0) {
+          const alloc = Math.min(remainingCredit, pendingOnObl);
+          o.settledAmount = round2(o.settledAmount + alloc);
+          o.balanceAmount = Math.max(0, round2(o.totalAmount - o.settledAmount));
+          remainingCredit = round2(remainingCredit - alloc);
+        }
+      }
+
+      // Finalize status for each obligation item
+      for (const o of obligations) {
+        const displayStatus = o.balanceAmount <= 0
+          ? 'Paid'
+          : (o.settledAmount > 0 ? 'Partially Paid' : 'Pending');
+
+        allRecords.push({
+          ...o,
+          status: displayStatus,
+          isAdvance: false
+        });
+      }
+
+      // If excess credit/advance remains after settling all bills & opening due, add Advance record
+      if (remainingCredit > 0) {
+        const advBillNo = (openingAdv > 0 && partyVouchers.length === 0 && journalCredits.length === 0)
+          ? 'OPENING-ADV'
+          : (isCustomer ? 'ADVANCE-RECEIPT' : 'ADVANCE-PAYMENT');
+
+        allRecords.push({
+          _id: `adv-${p._id}`,
+          partyName: p.name,
+          partyLedgerId: p._id,
+          billNo: advBillNo,
+          voucherNumber: advBillNo,
+          billDate: partyVouchers.length > 0
+            ? partyVouchers[partyVouchers.length - 1].date
+            : (p.createdAt || now),
+          dueDate: null,
+          voucherType: isCustomer ? 'Receipt' : 'Payment',
+          totalAmount: 0,
+          settledAmount: remainingCredit,
+          balanceAmount: 0,
+          overdueDays: 0,
+          status: 'Advance',
+          advanceAmount: remainingCredit,
+          isAdvance: true
+        });
+      }
+    }
+
+    // Include any orphan BillReference records whose partyLedger wasn't in targetParties
+    for (const b of bills) {
+      if (matchedBillIds.has(b._id.toString())) continue;
       const isAdvance = b.settledAmount > b.totalAmount || b.status === 'Advance' || (b.advanceAmount > 0);
-      const advAmt = isAdvance ? Math.round((Math.max(b.advanceAmount || 0, b.settledAmount - b.totalAmount)) * 100) / 100 : 0;
-
-      totalInvoicedAmount += b.totalAmount;
-      totalSettledAmount += b.settledAmount;
-      totalPendingAmount += b.balanceAmount;
-      totalAdvanceAmount += advAmt;
-
+      const advAmt = isAdvance ? round2(Math.max(b.advanceAmount || 0, b.settledAmount - b.totalAmount)) : 0;
       const due = b.dueDate || b.billDate;
       const diffTime = now.getTime() - new Date(due).getTime();
       const overdueDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-
-      // Display Status: 'Advance', 'Paid', 'Partially Paid', 'Pending'
       let displayStatus = 'Pending';
-      if (isAdvance) {
-        displayStatus = 'Advance';
-      } else if (b.balanceAmount <= 0) {
-        displayStatus = 'Paid';
-      } else if (b.settledAmount > 0) {
-        displayStatus = 'Partially Paid';
-      }
+      if (isAdvance) displayStatus = 'Advance';
+      else if (b.balanceAmount <= 0) displayStatus = 'Paid';
+      else if (b.settledAmount > 0) displayStatus = 'Partially Paid';
 
-      return {
+      allRecords.push({
         _id: b._id,
         partyName: b.partyName,
         partyLedgerId: b.partyLedgerId,
@@ -288,75 +494,18 @@ export class ReportService {
         billDate: b.billDate,
         dueDate: b.dueDate,
         voucherType: b.voucherType,
-        totalAmount: b.totalAmount,
-        settledAmount: b.settledAmount,
-        balanceAmount: b.balanceAmount,
+        totalAmount: round2(b.totalAmount),
+        settledAmount: round2(b.settledAmount),
+        balanceAmount: round2(b.balanceAmount),
         advanceAmount: advAmt,
         overdueDays,
         status: displayStatus,
-        isAdvance: isAdvance
-      };
-    });
-
-    // 3. Check for Standalone Advance Payments / Receipts (only for parties with NO existing bills)
-    let totalAdvanceAmountCalc = totalAdvanceAmount;
-    const advanceRecords = [];
-    const targetPartiesQuery = partyLedgerId
-      ? { _id: partyLedgerId }
-      : {
-        $or: [
-          { groupName: partyType === 'Customer' ? 'Sundry Debtors' : 'Sundry Creditors' },
-          { ledgerType: partyType }
-        ]
-      };
-
-    const targetParties = await Ledger.find(targetPartiesQuery);
-    for (const p of targetParties) {
-      // If party already has bills, any excess advance is already attached to their bills
-      const cleanPName = (p.name || '').trim().toLowerCase();
-      const partyBills = billRecords.filter(r =>
-        (r.partyLedgerId && r.partyLedgerId.toString() === p._id.toString()) ||
-        (r.partyName && r.partyName.trim().toLowerCase() === cleanPName)
-      );
-      if (partyBills.length > 0) {
-        continue;
-      }
-
-      // For party with NO bills at all:
-      // For Supplier (Sundry Creditors): Debit balance means Advance Paid to supplier
-      // For Customer (Sundry Debtors): Credit balance means Advance Received from customer
-      let ledgerAdv = 0;
-      if (partyType === 'Supplier' && p.balanceType === 'Debit' && p.currentBalance > 0) {
-        ledgerAdv = p.currentBalance;
-      } else if (partyType === 'Customer' && p.balanceType === 'Credit' && p.currentBalance > 0) {
-        ledgerAdv = p.currentBalance;
-      }
-
-      if (ledgerAdv > 0) {
-        totalAdvanceAmountCalc += ledgerAdv;
-        totalSettledAmount += ledgerAdv;
-        advanceRecords.push({
-          _id: `adv-${p._id}`,
-          partyName: p.name,
-          partyLedgerId: p._id,
-          billNo: partyType === 'Supplier' ? 'ADVANCE-PAYMENT' : 'ADVANCE-RECEIPT',
-          billDate: new Date(),
-          dueDate: null,
-          voucherType: partyType === 'Supplier' ? 'Payment' : 'Receipt',
-          totalAmount: 0,
-          settledAmount: ledgerAdv,
-          balanceAmount: 0,
-          overdueDays: 0,
-          status: 'Advance',
-          advanceAmount: ledgerAdv,
-          isAdvance: true
-        });
-      }
+        isAdvance
+      });
     }
 
-    totalAdvanceAmount = totalAdvanceAmountCalc;
-
-    const allRecords = [...billRecords, ...advanceRecords];
+    // Sort allRecords newest first for Bill-wise display
+    allRecords.sort((a, b) => new Date(b.billDate || 0) - new Date(a.billDate || 0));
 
     // 4. Consolidate into 1 Single Entry per Party (Supplier / Customer)
     const partyMap = new Map();

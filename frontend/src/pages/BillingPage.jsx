@@ -27,6 +27,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../utils/formatters
 import { exportToExcel, exportToPDF } from '../utils/exportUtils';
 import BillingPrintModal from '../components/billing/BillingPrintModal';
 import SearchableSelect from '../components/common/SearchableSelect';
+import DeleteConfirmModal from '../components/common/DeleteConfirmModal';
 
 const LOCAL_STORAGE_KEY = 'tally_billing_records_v1';
 
@@ -50,6 +51,7 @@ const BillingPage = () => {
   const [debtors, setDebtors] = useState([]);
   const [loadingDebtors, setLoadingDebtors] = useState(false);
   const [isCustomCustomer, setIsCustomCustomer] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -318,23 +320,30 @@ const BillingPage = () => {
   };
 
   const handleDelete = (id, name) => {
-    if (window.confirm(`Are you sure you want to delete bill for "${name}"?`)) {
-      setInvoices(prev => prev.filter(item => item.id !== id));
-      toast.success(`Bill deleted`);
-      if (editingId === id) {
-        resetForm();
-      }
-    }
+    setDeleteTarget({ type: 'single', id, name });
   };
 
   const handleClearAll = () => {
     if (invoices.length === 0) return;
-    if (window.confirm('Are you sure you want to delete ALL billing records? This action cannot be undone.')) {
+    setDeleteTarget({ type: 'all' });
+  };
+
+  const confirmDeleteBilling = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.type === 'all') {
       setInvoices([]);
       localStorage.removeItem(LOCAL_STORAGE_KEY);
       resetForm();
       toast.success('All billing records cleared');
+    } else {
+      const { id } = deleteTarget;
+      setInvoices(prev => prev.filter(item => item.id !== id));
+      toast.success('Bill deleted');
+      if (editingId === id) {
+        resetForm();
+      }
     }
+    setDeleteTarget(null);
   };
 
   // Filtered invoices for search
@@ -1121,6 +1130,20 @@ const BillingPage = () => {
           onClose={() => setPrintInvoice(null)}
         />
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={deleteTarget?.type === 'all' ? 'Clear All Billing Records?' : 'Delete Bill?'}
+        itemName={
+          deleteTarget?.type === 'all'
+            ? `all ${invoices.length} billing records`
+            : deleteTarget?.name || 'this bill'
+        }
+        message="This action cannot be undone."
+        confirmLabel={deleteTarget?.type === 'all' ? 'Clear All' : 'Confirm Delete'}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteBilling}
+      />
     </div>
   );
 };

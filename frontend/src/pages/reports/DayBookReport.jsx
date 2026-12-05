@@ -6,6 +6,7 @@ import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
 import SearchableSelect from '../../components/common/SearchableSelect';
+import DeleteConfirmModal from '../../components/common/DeleteConfirmModal';
 import { ClipboardList, Eye, Pencil, Trash2, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -18,6 +19,8 @@ const DayBookReport = () => {
   const [search, setSearch] = useState('');
   const [voucherType, setVoucherType] = useState('All');
   const [viewVoucher, setViewVoucher] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchReport = async () => {
     try {
@@ -104,19 +107,24 @@ const DayBookReport = () => {
     navigate(`${target}?edit=${r._id}`);
   };
 
-  const handleDeleteVoucher = async (voucherId, voucherNumber) => {
-    if (!window.confirm(`Are you sure you want to delete Voucher ${voucherNumber}?\n\nThis will permanently delete the voucher, reverse all ledger balances, and recalculate all bill settlements.`)) {
-      return;
-    }
+  const handleDeleteVoucher = (voucherId, voucherNumber) => {
+    setDeleteTarget({ id: voucherId, voucherNumber });
+  };
+
+  const confirmDeleteVoucher = async () => {
+    if (!deleteTarget) return;
+    const { id: voucherId, voucherNumber } = deleteTarget;
     try {
-      setLoading(true);
+      setDeleting(true);
       await ApiService.delete(`/vouchers/${voucherId}`);
       toast.success(`Voucher ${voucherNumber} deleted and balances reversed successfully`);
+      setDeleteTarget(null);
       await fetchReport();
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || 'Failed to delete voucher');
-      setLoading(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -295,6 +303,16 @@ const DayBookReport = () => {
           onClose={() => setViewVoucher(null)}
         />
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Voucher?"
+        itemName={deleteTarget ? `Voucher ${deleteTarget.voucherNumber}` : ''}
+        message="This will permanently delete the voucher, reverse all ledger balances, and recalculate all bill settlements."
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteVoucher}
+      />
     </div>
   );
 };

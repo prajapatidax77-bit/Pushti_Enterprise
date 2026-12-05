@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatt
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import DeleteConfirmModal from '../../components/common/DeleteConfirmModal';
 import { FileSpreadsheet, Eye, Pencil, Trash2, RefreshCw, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -18,6 +19,8 @@ const PurchaseRegisterReport = () => {
   const [search, setSearch] = useState('');
   const [selectedParty, setSelectedParty] = useState('');
   const [viewVoucher, setViewVoucher] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchReport = async () => {
     try {
@@ -114,19 +117,24 @@ const PurchaseRegisterReport = () => {
     navigate(`/vouchers/purchase?edit=${vchId}`);
   };
 
-  const handleDeleteVoucher = async (vchId, vchNo) => {
-    if (!window.confirm(`Are you sure you want to delete Purchase Voucher ${vchNo}?\n\nThis will permanently delete the voucher, reverse all ledger balances, and remove this bill from outstandings.`)) {
-      return;
-    }
+  const handleDeleteVoucher = (vchId, vchNo) => {
+    setDeleteTarget({ id: vchId, voucherNumber: vchNo });
+  };
+
+  const confirmDeleteVoucher = async () => {
+    if (!deleteTarget) return;
+    const { id: vchId, voucherNumber: vchNo } = deleteTarget;
     try {
-      setLoading(true);
+      setDeleting(true);
       await ApiService.delete(`/vouchers/${vchId}`);
       toast.success(`Purchase Voucher ${vchNo} deleted and balances reversed successfully`);
+      setDeleteTarget(null);
       await fetchReport();
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || 'Failed to delete purchase voucher');
-      setLoading(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -281,6 +289,16 @@ const PurchaseRegisterReport = () => {
           onClose={() => setViewVoucher(null)}
         />
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Purchase Voucher?"
+        itemName={deleteTarget ? `Purchase Voucher ${deleteTarget.voucherNumber}` : ''}
+        message="This will permanently delete the voucher, reverse all ledger balances, and remove this bill from outstandings."
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteVoucher}
+      />
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatInputDate } from '../../utils/formatt
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
 import ReportFilterBar from '../../components/common/ReportFilterBar';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
+import DeleteConfirmModal from '../../components/common/DeleteConfirmModal';
 import { FileText, Eye, Pencil, Trash2, RefreshCw, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -16,6 +17,8 @@ const JournalRegisterReport = () => {
   const [endDate, setEndDate] = useState(formatInputDate(new Date('2027-03-31')));
   const [search, setSearch] = useState('');
   const [viewVoucher, setViewVoucher] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchReport = async () => {
     try {
@@ -147,19 +150,24 @@ const JournalRegisterReport = () => {
     navigate(`/vouchers/journal?edit=${vchId}`);
   };
 
-  const handleDeleteVoucher = async (vchId, vchNo) => {
-    if (!window.confirm(`Are you sure you want to delete Journal Voucher ${vchNo}?\n\nThis will permanently delete the voucher and reverse all ledger balances.`)) {
-      return;
-    }
+  const handleDeleteVoucher = (vchId, vchNo) => {
+    setDeleteTarget({ id: vchId, voucherNumber: vchNo });
+  };
+
+  const confirmDeleteVoucher = async () => {
+    if (!deleteTarget) return;
+    const { id: vchId, voucherNumber: vchNo } = deleteTarget;
     try {
-      setLoading(true);
+      setDeleting(true);
       await ApiService.delete(`/vouchers/${vchId}`);
       toast.success(`Journal Voucher ${vchNo} deleted and balances reversed successfully`);
+      setDeleteTarget(null);
       await fetchReport();
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || 'Failed to delete journal voucher');
-      setLoading(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -379,6 +387,16 @@ const JournalRegisterReport = () => {
           onClose={() => setViewVoucher(null)}
         />
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Journal Voucher?"
+        itemName={deleteTarget ? `Journal Voucher ${deleteTarget.voucherNumber}` : ''}
+        message="This will permanently delete the voucher and reverse all ledger balances."
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteVoucher}
+      />
     </div>
   );
 };
