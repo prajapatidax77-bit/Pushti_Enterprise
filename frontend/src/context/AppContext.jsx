@@ -18,74 +18,76 @@ const DEFAULT_COMPANY = {
 
 export const AppProvider = ({ children }) => {
   const [company, setCompanyState] = useState(() => {
-      return LocalData.getCompany() || DEFAULT_COMPANY;
-    });
+    return LocalData.getCompany() || DEFAULT_COMPANY;
+  });
 
-    const [user, setUser] = useState(() => {
-      try {
-        const saved = LocalData.getLoggedInfo();
-        const token = LocalData.getToken();
-        if (saved && token) {
-          return saved;
-        }
-        return null;
-      } catch {
-        return null;
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = LocalData.getLoggedInfo();
+      const token = LocalData.getToken();
+      if (saved && token) {
+        return saved;
       }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [currentDate] = useState(() => {
+    return new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
     });
+  });
 
-    const [currentDate] = useState(() => {
-      return new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      });
-    });
+  const [fiscalYears, setFiscalYears] = useState([]);
+  const [selectedFY, setSelectedFY] = useState(() => {
+    const savedCompany = LocalData.getCompany();
+    return savedCompany?.financialYear || LocalData.getActiveFY() || '2026-2027';
+  });
+  const [loading, setLoading] = useState(false);
 
-    const [fiscalYears, setFiscalYears] = useState([]);
-    const [selectedFY, setSelectedFY] = useState(() => {
-      const savedCompany = LocalData.getCompany();
-      return savedCompany?.financialYear || LocalData.getActiveFY() || '2026-2027';
-    });
-    const [loading, setLoading] = useState(false);
-
-    // Sync company state and persist to localStorage
-    const setCompany = (valueOrUpdater) => {
-      setCompanyState((prev) => {
-        const next = typeof valueOrUpdater === 'function' ? valueOrUpdater(prev) : valueOrUpdater;
-        if (next) {
-          LocalData.setCompany(next);
-        }
-        return next;
-      });
-    };
-
-    // Fetch Fiscal Years from Database
-    const fetchFiscalYears = async () => {
-      try {
-        const res = await ApiService.getFiscalYears();
-        if (res && res.data && res.data.length > 0) {
-          setFiscalYears(res.data);
-          const activeItem = res.data.find(fy => fy.isActive);
-          if (activeItem) {
-            setSelectedFY(activeItem.year);
-            setCompanyState(prev => {
-              const next = { ...prev, financialYear: activeItem.year };
-              if (LocalData.getCompany()) {
-                LocalData.setCompany(next);
-              }
-              return next;
-            });
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load fiscal years:', err);
+  // Sync company state and persist to localStorage
+  const setCompany = (valueOrUpdater) => {
+    setCompanyState((prev) => {
+      const next = typeof valueOrUpdater === 'function' ? valueOrUpdater(prev) : valueOrUpdater;
+      if (next) {
+        LocalData.setCompany(next);
       }
-    };
+      return next;
+    });
+  };
 
-    useEffect(() => {
-  fetchFiscalYears();
-}, []);
+  // Fetch Fiscal Years from Database
+  const fetchFiscalYears = async () => {
+    try {
+      const res = await ApiService.getFiscalYears();
+      if (res && res.data && res.data.length > 0) {
+        setFiscalYears(res.data);
+        const activeItem = res.data.find(fy => fy.isActive);
+        if (activeItem) {
+          setSelectedFY(activeItem.year);
+          setCompanyState(prev => {
+            const next = { ...prev, financialYear: activeItem.year };
+            if (LocalData.getCompany()) {
+              LocalData.setCompany(next);
+            }
+            return next;
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load fiscal years:', err);
+    }
+  };
+
+  useEffect(() => {
+  if (user && LocalData.getToken()) {
+    fetchFiscalYears();
+  }
+}, [user]);
 
 // Activate Fiscal Year by year string or ID
 const activateFiscalYear = async (yearOrId) => {
@@ -115,47 +117,47 @@ const activateFiscalYear = async (yearOrId) => {
 };
 
 // User Authentication
-  const loginUser = (userData, token, companyData) => {
-    if (token) LocalData.setToken(token);
-    LocalData.setLoggedInfo(userData);
-    setUser(userData);
-    if (companyData) {
-      LocalData.setCompany(companyData);
-      setCompanyState(companyData);
-      if (companyData.financialYear) {
-        setSelectedFY(companyData.financialYear);
-        LocalData.setActiveFY(companyData.financialYear);
-      }
+const loginUser = (userData, token, companyData) => {
+  if (token) LocalData.setToken(token);
+  LocalData.setLoggedInfo(userData);
+  setUser(userData);
+  if (companyData) {
+    LocalData.setCompany(companyData);
+    setCompanyState(companyData);
+    if (companyData.financialYear) {
+      setSelectedFY(companyData.financialYear);
+      LocalData.setActiveFY(companyData.financialYear);
     }
-  };
+  }
+};
 
-  const logoutUser = () => {
-    LocalData.clearSession();
-    setUser(null);
-  };
+const logoutUser = () => {
+  LocalData.clearSession();
+  setUser(null);
+};
 
-  return (
-    <AppContext.Provider value={{
-      company,
-      setCompany,
-      user,
-      setUser,
-      loginUser,
-      logoutUser,
-      isAuthenticated: Boolean(user && user.username && LocalData.getToken()),
-      currentDate,
-      fiscalYears,
-      setFiscalYears,
-      fetchFiscalYears,
-      selectedFY,
-      setSelectedFY,
-      activateFiscalYear,
-      loading,
-      setLoading
-    }}>
-      {children}
-    </AppContext.Provider>
-  );
+return (
+  <AppContext.Provider value={{
+    company,
+    setCompany,
+    user,
+    setUser,
+    loginUser,
+    logoutUser,
+    isAuthenticated: Boolean(user && user.username && LocalData.getToken()),
+    currentDate,
+    fiscalYears,
+    setFiscalYears,
+    fetchFiscalYears,
+    selectedFY,
+    setSelectedFY,
+    activateFiscalYear,
+    loading,
+    setLoading
+  }}>
+    {children}
+  </AppContext.Provider>
+);
 };
 
 export const useApp = () => useContext(AppContext);

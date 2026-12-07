@@ -46,5 +46,8 @@ const purchaseVoucherSchema = new mongoose.Schema({
 
 purchaseVoucherSchema.index({ date: 1 });
 purchaseVoucherSchema.index({ partyLedger: 1 });
+purchaseVoucherSchema.index({ status: 1, date: -1, createdAt: -1 });
+purchaseVoucherSchema.index({ status: 1, partyLedger: 1, date: 1 });
+purchaseVoucherSchema.index({ status: 1, 'entries.ledger': 1, date: 1 });
 
 export const PurchaseVoucher = mongoose.models.PurchaseVoucher || mongoose.model('PurchaseVoucher', purchaseVoucherSchema);

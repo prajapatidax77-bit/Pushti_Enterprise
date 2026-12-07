@@ -20,6 +20,18 @@ try {
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'ui-vendor': ['lucide-react', 'react-hot-toast', 'axios'],
+          'xlsx-vendor': ['xlsx'],
+          'pdf-vendor': ['jspdf', 'jspdf-autotable']
+        }
+      }
+    }
+  },
   server: {
     port: 3000,
     host: true,

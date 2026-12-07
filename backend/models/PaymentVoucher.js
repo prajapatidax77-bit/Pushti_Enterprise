@@ -47,5 +47,8 @@ const paymentVoucherSchema = new mongoose.Schema({
 paymentVoucherSchema.index({ date: 1 });
 paymentVoucherSchema.index({ partyLedger: 1 });
 paymentVoucherSchema.index({ bankCashLedger: 1 });
+paymentVoucherSchema.index({ status: 1, date: -1, createdAt: -1 });
+paymentVoucherSchema.index({ status: 1, partyLedger: 1, date: 1 });
+paymentVoucherSchema.index({ status: 1, 'entries.ledger': 1, date: 1 });
 
 export const PaymentVoucher = mongoose.models.PaymentVoucher || mongoose.model('PaymentVoucher', paymentVoucherSchema);

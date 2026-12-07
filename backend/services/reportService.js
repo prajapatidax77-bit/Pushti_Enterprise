@@ -49,10 +49,21 @@ export class ReportService {
     let vouchers = [];
     if (voucherType && voucherType !== 'All') {
       const Model = getModelByVoucherType(voucherType);
-      vouchers = Model ? await Model.find(query).sort({ date: 1, voucherNumber: 1 }) : [];
+      vouchers = Model ? await Model.find(query).sort({ date: 1, voucherNumber: 1 }).lean() : [];
     } else {
-      vouchers = await getAllVouchers(query, { date: 1, voucherNumber: 1 });
+      vouchers = await getAllVouchers(query, { date: 1, voucherNumber: 1 }, { populate: false });
     }
+
+    for (const v of priorVouchers) {
+      for (const entry of v.entries) {
+        if (getLedgerId(entry.ledger) === ledgerId.toString()) {
+          runningBalance += entry.entryType === 'Debit' ? entry.amount : -entry.amount;
+        }
+      }
+    }
+
+    const openingBalanceAmt = Math.abs(runningBalance);
+    const openingBalanceType = runningBalance >= 0 ? 'Debit' : 'Credit';
 
     let totalDebit = 0;
     let totalCredit = 0;
@@ -87,7 +98,7 @@ export class ReportService {
 
     const Model = getModelByVoucherType(voucherType);
     const sortOrder = { date: -1, createdAt: -1, voucherNumber: -1 };
-    const vouchers = Model ? await Model.find(query).sort(sortOrder) : [];
+    const vouchers = Model ? await Model.find(query).sort(sortOrder).lean() : [];
     let totalAmount = 0;
 
     const records = vouchers.map(v => {
@@ -130,7 +141,7 @@ export class ReportService {
    * Ledger Statement (Customer, Supplier, or General Ledger)
    */
   static async getLedgerStatement(ledgerId, startDate, endDate) {
-    const ledger = await Ledger.findById(ledgerId);
+    const ledger = await Ledger.findById(ledgerId).lean();
     if (!ledger) throw new Error('Ledger not found');
 
     const { start, end } = this.parseDateRange(startDate, endDate);
@@ -139,12 +150,23 @@ export class ReportService {
     // 1. Initial master opening balance
     let runningBalance = ledger.openingBalanceType === 'Debit' ? ledger.openingBalance : -ledger.openingBalance;
 
-    // 2. Transactions before startDate
-    const priorVouchers = await getAllVouchers({
-      'entries.ledger': ledgerId,
-      date: { $lt: start },
-      status: 'Posted'
-    });
+    // 2. Fetch prior and period vouchers in parallel without heavy populate
+    const [priorVouchers, periodVouchers] = await Promise.all([
+      getAllVouchers({
+        'entries.ledger': ledgerId,
+        date: { $lt: start },
+        status: 'Posted'
+      }, { date: 1 }, { populate: false }),
+      getAllVouchers({
+        $or: [
+          { 'entries.ledger': ledgerId },
+          { partyLedger: ledgerId },
+          { bankCashLedger: ledgerId }
+        ],
+        date: { $gte: start, $lte: end },
+        status: 'Posted'
+      }, { date: 1, voucherNumber: 1 }, { populate: false })
+    ]);
 
     for (const v of priorVouchers) {
       for (const entry of v.entries) {
@@ -156,17 +178,6 @@ export class ReportService {
 
     const openingBalanceAmt = Math.abs(runningBalance);
     const openingBalanceType = runningBalance >= 0 ? 'Debit' : 'Credit';
-
-    // 3. Transactions in date range
-    const periodVouchers = await getAllVouchers({
-      $or: [
-        { 'entries.ledger': ledgerId },
-        { partyLedger: ledgerId },
-        { bankCashLedger: ledgerId }
-      ],
-      date: { $gte: start, $lte: end },
-      status: 'Posted'
-    }, { date: 1, voucherNumber: 1 });
 
     let totalDebit = 0;
     let totalCredit = 0;
@@ -230,22 +241,12 @@ export class ReportService {
     const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
     const isCustomer = partyType === 'Customer';
 
-    // 1. Reconcile party bills with actual payments first
+    // 1. Reconcile single party if requested; avoid N+1 DB writes across all parties on GET
     if (partyLedgerId) {
       await AccountingEngine.reconcilePartyBills(partyLedgerId);
-    } else {
-      const parties = await Ledger.find({
-        $or: [
-          { groupName: isCustomer ? 'Sundry Debtors' : 'Sundry Creditors' },
-          { ledgerType: partyType }
-        ]
-      });
-      for (const p of parties) {
-        await AccountingEngine.reconcilePartyBills(p._id);
-      }
     }
 
-    // 2. Fetch target party ledgers, bills, payment/receipt vouchers, and journal vouchers
+    // 2. Fetch target party ledgers, bills, payment/receipt vouchers, and journal vouchers in parallel
     const targetPartiesQuery = partyLedgerId
       ? { _id: partyLedgerId }
       : {
@@ -266,12 +267,12 @@ export class ReportService {
     }
 
     const [targetParties, bills, settlementVouchers, journalVouchers] = await Promise.all([
-      Ledger.find(targetPartiesQuery).sort({ name: 1 }),
-      BillReference.find(billQuery).sort({ billDate: 1, createdAt: 1 }),
+      Ledger.find(targetPartiesQuery).sort({ name: 1 }).lean(),
+      BillReference.find(billQuery).sort({ billDate: 1, createdAt: 1 }).lean(),
       isCustomer
-        ? ReceiptVoucher.find(voucherQuery).sort({ date: 1, createdAt: 1 })
-        : PaymentVoucher.find(voucherQuery).sort({ date: 1, createdAt: 1 }),
-      JournalVoucher.find({ status: 'Posted' }).sort({ date: 1, createdAt: 1 })
+        ? ReceiptVoucher.find(voucherQuery).select('partyLedger totalCredit referenceType referenceNo againstBillId date').sort({ date: 1, createdAt: 1 }).lean()
+        : PaymentVoucher.find(voucherQuery).select('partyLedger totalDebit referenceType referenceNo againstBillId date').sort({ date: 1, createdAt: 1 }).lean(),
+      JournalVoucher.find({ status: 'Posted' }).select('voucherNumber date createdAt entries').sort({ date: 1, createdAt: 1 }).lean()
     ]);
 
     const now = new Date();
@@ -646,32 +647,35 @@ export class ReportService {
     const dateLimit = asOfDate ? new Date(asOfDate) : new Date();
     dateLimit.setHours(23, 59, 59, 999);
 
-    const ledgers = await Ledger.find().populate('group').sort({ groupName: 1, name: 1 });
-    const vouchers = await getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' });
+    const [ledgers, vouchers] = await Promise.all([
+      Ledger.find().populate('group').sort({ groupName: 1, name: 1 }).lean(),
+      getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
+    ]);
+
+    // Aggregate Debit & Credit per ledger in O(vouchers * entries)
+    const txMap = new Map();
+    for (const v of vouchers) {
+      for (const e of v.entries || []) {
+        const id = getLedgerId(e.ledger);
+        if (!id) continue;
+        let agg = txMap.get(id);
+        if (!agg) {
+          agg = { dr: 0, cr: 0 };
+          txMap.set(id, agg);
+        }
+        if (e.entryType === 'Debit') agg.dr += e.amount;
+        else agg.cr += e.amount;
+      }
+    }
 
     let grandTotalDebit = 0;
     let grandTotalCredit = 0;
-
     const ledgerRows = [];
 
     for (const l of ledgers) {
-      let net = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
-      let totalDr = 0;
-      let totalCr = 0;
-
-      for (const v of vouchers) {
-        for (const e of v.entries) {
-          if (getLedgerId(e.ledger) === l._id.toString()) {
-            if (e.entryType === 'Debit') {
-              totalDr += e.amount;
-              net += e.amount;
-            } else {
-              totalCr += e.amount;
-              net -= e.amount;
-            }
-          }
-        }
-      }
+      const tx = txMap.get(l._id.toString()) || { dr: 0, cr: 0 };
+      const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
+      const net = opening + tx.dr - tx.cr;
 
       const closingAmt = Math.round(Math.abs(net) * 100) / 100;
       const closingType = net >= 0 ? 'Debit' : 'Credit';
@@ -689,8 +693,8 @@ export class ReportService {
         nature: l.group?.nature || 'Assets',
         openingBalance: l.openingBalance,
         openingType: l.openingBalanceType,
-        transactionsDebit: Math.round(totalDr * 100) / 100,
-        transactionsCredit: Math.round(totalCr * 100) / 100,
+        transactionsDebit: Math.round(tx.dr * 100) / 100,
+        transactionsCredit: Math.round(tx.cr * 100) / 100,
         closingDebit: debitCol,
         closingCredit: creditCol
       });
@@ -710,8 +714,10 @@ export class ReportService {
    */
   static async getProfitLoss(startDate, endDate) {
     const { start, end } = this.parseDateRange(startDate, endDate);
-    const vouchers = await getAllVouchers({ date: { $gte: start, $lte: end }, status: 'Posted' });
-    const ledgers = await Ledger.find().populate('group');
+    const [vouchers, ledgers] = await Promise.all([
+      getAllVouchers({ date: { $gte: start, $lte: end }, status: 'Posted' }, { date: 1 }, { populate: false }),
+      Ledger.find().populate('group').lean()
+    ]);
 
     let totalSales = 0;
     let totalPurchases = 0;
@@ -820,8 +826,20 @@ export class ReportService {
     const dateLimit = end ? new Date(end) : (asOfDate ? new Date(asOfDate) : new Date());
     dateLimit.setHours(23, 59, 59, 999);
 
-    const ledgers = await Ledger.find().populate('group');
-    const vouchers = await getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' });
+    const [ledgers, vouchers] = await Promise.all([
+      Ledger.find().populate('group').lean(),
+      getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
+    ]);
+
+    const txNetMap = new Map();
+    for (const v of vouchers) {
+      for (const e of v.entries || []) {
+        const id = getLedgerId(e.ledger);
+        if (!id) continue;
+        const delta = e.entryType === 'Debit' ? e.amount : -e.amount;
+        txNetMap.set(id, (txNetMap.get(id) || 0) + delta);
+      }
+    }
 
     const liabilities = [];
     const assets = [];
@@ -829,14 +847,8 @@ export class ReportService {
     let totalAssets = 0;
 
     for (const l of ledgers) {
-      let net = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
-      for (const v of vouchers) {
-        for (const e of v.entries) {
-          if (getLedgerId(e.ledger) === l._id.toString()) {
-            net += e.entryType === 'Debit' ? e.amount : -e.amount;
-          }
-        }
-      }
+      const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
+      const net = opening + (txNetMap.get(l._id.toString()) || 0);
 
       const nature = l.group?.nature;
       const amt = Math.round(Math.abs(net) * 100) / 100;
@@ -882,7 +894,7 @@ export class ReportService {
     const ledgerQuery = bookType === 'Cash'
       ? { $or: [{ groupName: 'Cash-in-Hand' }, { ledgerType: 'Cash' }] }
       : { $or: [{ groupName: 'Bank Accounts' }, { groupName: 'Bank OD A/c' }, { ledgerType: 'Bank' }] };
-    const ledgers = await Ledger.find(ledgerQuery);
+    const ledgers = await Ledger.find(ledgerQuery).lean();
     const ledgerIds = ledgers.map(l => l._id.toString());
     const ledgerObjectIds = ledgers.map(l => l._id);
     const matchLedgers = [...ledgerObjectIds, ...ledgerIds];
@@ -905,15 +917,25 @@ export class ReportService {
       runningBalance += l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
     });
 
-    // Transactions before startDate
-    const priorVouchers = await getAllVouchers({
-      $or: [
-        { 'entries.ledger': { $in: matchLedgers } },
-        { bankCashLedger: { $in: matchLedgers } }
-      ],
-      date: { $lt: start },
-      status: 'Posted'
-    });
+    // Fetch prior and period vouchers in parallel without heavy populate
+    const [priorVouchers, periodVouchers] = await Promise.all([
+      getAllVouchers({
+        $or: [
+          { 'entries.ledger': { $in: matchLedgers } },
+          { bankCashLedger: { $in: matchLedgers } }
+        ],
+        date: { $lt: start },
+        status: 'Posted'
+      }, { date: 1 }, { populate: false }),
+      getAllVouchers({
+        $or: [
+          { 'entries.ledger': { $in: matchLedgers } },
+          { bankCashLedger: { $in: matchLedgers } }
+        ],
+        date: { $gte: start, $lte: end },
+        status: 'Posted'
+      }, { date: 1, voucherNumber: 1 }, { populate: false })
+    ]);
 
     for (const v of priorVouchers) {
       for (const e of v.entries) {
@@ -924,15 +946,6 @@ export class ReportService {
     }
 
     const openingBalance = Math.round(runningBalance * 100) / 100;
-
-    const periodVouchers = await getAllVouchers({
-      $or: [
-        { 'entries.ledger': { $in: matchLedgers } },
-        { bankCashLedger: { $in: matchLedgers } }
-      ],
-      date: { $gte: start, $lte: end },
-      status: 'Posted'
-    }, { date: 1, voucherNumber: 1 });
 
     let totalReceipts = 0; // Dr
     let totalPayments = 0; // Cr
@@ -981,55 +994,68 @@ export class ReportService {
   }
 
   /**
-   * Dashboard Summary API
+   * Dashboard Summary API (DB aggregations + top 10 per collection for fast live loading)
    */
   static async getDashboardSummary() {
-    const [purchases, sales, payments, receipts] = await Promise.all([
-      PurchaseVoucher.find({ status: 'Posted' }),
-      SalesVoucher.find({ status: 'Posted' }),
-      PaymentVoucher.find({ status: 'Posted' }),
-      ReceiptVoucher.find({ status: 'Posted' })
+    const [
+      purchaseAgg,
+      salesAgg,
+      paymentAgg,
+      receiptAgg,
+      summaryLedgers,
+      allRecent
+    ] = await Promise.all([
+      PurchaseVoucher.aggregate([
+        { $match: { status: 'Posted' } },
+        { $group: { _id: null, total: { $sum: '$totalCredit' } } }
+      ]),
+      SalesVoucher.aggregate([
+        { $match: { status: 'Posted' } },
+        { $group: { _id: null, total: { $sum: '$totalDebit' } } }
+      ]),
+      PaymentVoucher.aggregate([
+        { $match: { status: 'Posted' } },
+        { $group: { _id: null, total: { $sum: '$totalDebit' } } }
+      ]),
+      ReceiptVoucher.aggregate([
+        { $match: { status: 'Posted' } },
+        { $group: { _id: null, total: { $sum: '$totalCredit' } } }
+      ]),
+      Ledger.find({
+        $or: [
+          { groupName: { $in: ['Sundry Debtors', 'Sundry Creditors', 'Cash-in-Hand', 'Bank Accounts', 'Bank OD A/c'] } },
+          { ledgerType: { $in: ['Customer', 'Supplier', 'Cash', 'Bank'] } }
+        ]
+      }).select('groupName ledgerType currentBalance balanceType').lean(),
+      getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1, _id: -1 }, { limitPerModel: 10, populate: false })
     ]);
 
-    let totalSales = 0;
-    let totalPurchase = 0;
-    let totalPayment = 0;
-    let totalReceipt = 0;
+    const totalPurchase = purchaseAgg[0]?.total || 0;
+    const totalSales = salesAgg[0]?.total || 0;
+    const totalPayment = paymentAgg[0]?.total || 0;
+    const totalReceipt = receiptAgg[0]?.total || 0;
 
-    sales.forEach(v => { totalSales += (v.totalDebit || 0); });
-    purchases.forEach(v => { totalPurchase += (v.totalCredit || 0); });
-    payments.forEach(v => { totalPayment += (v.totalDebit || 0); });
-    receipts.forEach(v => { totalReceipt += (v.totalCredit || 0); });
+    let customerOutstanding = 0;
+    let supplierOutstanding = 0;
+    let cashBalance = 0;
+    let bankBalance = 0;
 
-    // Customer Outstanding: Sum of Debit balances of all Sundry Debtors
-    const custLedgers = await Ledger.find({
-      $or: [{ groupName: 'Sundry Debtors' }, { ledgerType: 'Customer' }]
-    });
-    const customerOutstanding = custLedgers.reduce((acc, l) => {
-      return acc + (l.balanceType === 'Debit' ? l.currentBalance : 0);
-    }, 0);
+    for (const l of summaryLedgers) {
+      const bal = Number(l.currentBalance) || 0;
+      const isDr = l.balanceType === 'Debit';
+      const isCr = l.balanceType === 'Credit';
 
-    // Supplier Outstanding: Sum of Credit balances of all Sundry Creditors
-    const suppLedgers = await Ledger.find({
-      $or: [{ groupName: 'Sundry Creditors' }, { ledgerType: 'Supplier' }]
-    });
-    const supplierOutstanding = suppLedgers.reduce((acc, l) => {
-      return acc + (l.balanceType === 'Credit' ? l.currentBalance : 0);
-    }, 0);
+      if (l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer') {
+        if (isDr) customerOutstanding += bal;
+      } else if (l.groupName === 'Sundry Creditors' || l.ledgerType === 'Supplier') {
+        if (isCr) supplierOutstanding += bal;
+      } else if (l.groupName === 'Cash-in-Hand' || l.ledgerType === 'Cash') {
+        cashBalance += isDr ? bal : -bal;
+      } else if (l.groupName === 'Bank Accounts' || l.groupName === 'Bank OD A/c' || l.ledgerType === 'Bank') {
+        bankBalance += isDr ? bal : -bal;
+      }
+    }
 
-    // Cash and Bank Balances
-    const cashLedgers = await Ledger.find({
-      $or: [{ groupName: 'Cash-in-Hand' }, { ledgerType: 'Cash' }]
-    });
-    const bankLedgers = await Ledger.find({
-      $or: [{ groupName: 'Bank Accounts' }, { groupName: 'Bank OD A/c' }, { ledgerType: 'Bank' }]
-    });
-
-    const cashBalance = cashLedgers.reduce((acc, l) => acc + (l.balanceType === 'Debit' ? l.currentBalance : -l.currentBalance), 0);
-    const bankBalance = bankLedgers.reduce((acc, l) => acc + (l.balanceType === 'Debit' ? l.currentBalance : -l.currentBalance), 0);
-
-    // Recent Transactions: latest entries first, capped at 10
-    const allRecent = await getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1, _id: -1 });
     const recentTransactions = allRecent.slice(0, 10);
 
     return {

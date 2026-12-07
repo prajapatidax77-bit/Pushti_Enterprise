@@ -36,72 +36,90 @@ const compareVoucherField = (a, b, field, dir) => {
   return 0;
 };
 
-export const getAllVouchers = async (query = {}, sort = { date: 1, voucherNumber: 1 }) => {
-  const [purchases, sales, payments, receipts, journals] = await Promise.all([
-    PurchaseVoucher.find(query).sort(sort).populate('partyLedger').populate('entries.ledger'),
-    SalesVoucher.find(query).sort(sort).populate('partyLedger').populate('entries.ledger'),
-    PaymentVoucher.find(query).sort(sort).populate('partyLedger').populate('bankCashLedger').populate('entries.ledger'),
-    ReceiptVoucher.find(query).sort(sort).populate('partyLedger').populate('bankCashLedger').populate('entries.ledger'),
-    JournalVoucher.find(query).sort(sort).populate('entries.ledger')
-  ]);
+  export const getAllVouchers = async (query = {}, sort = { date: 1, voucherNumber: 1 }, options = {}) => {
+    const { lean = true, populate = true, limitPerModel = 0 } = options;
 
-  const all = [...purchases, ...sales, ...payments, ...receipts, ...journals];
-  const sortEntries = Object.entries(sort || { date: 1 });
+    const buildQuery = (Model, populateFields = []) => {
+      let q = Model.find(query).sort(sort);
+      if (limitPerModel > 0) {
+        q = q.limit(limitPerModel);
+      }
+      if (populate) {
+        for (const field of populateFields) {
+          q = q.populate(field);
+        }
+      }
+      if (lean) {
+        q = q.lean();
+      }
+      return q;
+    };
 
-  return all.sort((a, b) => {
-    for (const [field, dir] of sortEntries) {
-      const cmp = compareVoucherField(a, b, field, dir);
-      if (cmp !== 0) return cmp;
-    }
-    return 0;
-  });
-};
+    const [purchases, sales, payments, receipts, journals] = await Promise.all([
+    buildQuery(PurchaseVoucher, ['partyLedger', 'entries.ledger']),
+      buildQuery(SalesVoucher, ['partyLedger', 'entries.ledger']),
+      buildQuery(PaymentVoucher, ['partyLedger', 'bankCashLedger', 'entries.ledger']),
+      buildQuery(ReceiptVoucher, ['partyLedger', 'bankCashLedger', 'entries.ledger']),
+      buildQuery(JournalVoucher, ['entries.ledger'])
+    ]);
 
-export const countAllVouchers = async (query = {}) => {
-  const counts = await Promise.all([
-    PurchaseVoucher.countDocuments(query),
-    SalesVoucher.countDocuments(query),
-    PaymentVoucher.countDocuments(query),
-    ReceiptVoucher.countDocuments(query),
-    JournalVoucher.countDocuments(query)
-  ]);
-  return counts.reduce((acc, c) => acc + c, 0);
-};
+    const all = [...purchases, ...sales, ...payments, ...receipts, ...journals];
+    const sortEntries = Object.entries(sort || { date: 1 });
 
-export const findVoucherByIdAcrossAll = async (id) => {
-  for (const Model of Object.values(VOUCHER_MODELS)) {
-    const doc = await Model.findById(id);
-    if (doc) {
-      if (Model.schema.paths['partyLedger']) await doc.populate('partyLedger');
-      if (Model.schema.paths['bankCashLedger']) await doc.populate('bankCashLedger');
-      if (Model.schema.paths['entries.ledger']) await doc.populate('entries.ledger');
-      return doc;
-    }
-  }
-  return null;
-};
-
-export const deleteVoucherByIdAcrossAll = async (id) => {
-  for (const Model of Object.values(VOUCHER_MODELS)) {
-    const v = await Model.findById(id);
-    if (v) {
-      await Model.findByIdAndDelete(id);
-      return v;
-    }
-  }
-  return null;
-};
-
-export const hasLedgerTransactions = async (ledgerId) => {
-  for (const Model of Object.values(VOUCHER_MODELS)) {
-    const found = await Model.findOne({
-      $or: [
-        { 'entries.ledger': ledgerId },
-        { partyLedger: ledgerId },
-        { bankCashLedger: ledgerId }
-      ]
+    return all.sort((a, b) => {
+      for (const [field, dir] of sortEntries) {
+        const cmp = compareVoucherField(a, b, field, dir);
+        if (cmp !== 0) return cmp;
+      }
+      return 0;
     });
-    if (found) return true;
-  }
-  return false;
-};
+  };
+
+  export const countAllVouchers = async (query = {}) => {
+    const counts = await Promise.all([
+      PurchaseVoucher.countDocuments(query),
+      SalesVoucher.countDocuments(query),
+      PaymentVoucher.countDocuments(query),
+      ReceiptVoucher.countDocuments(query),
+      JournalVoucher.countDocuments(query)
+    ]);
+    return counts.reduce((acc, c) => acc + c, 0);
+  };
+
+  export const findVoucherByIdAcrossAll = async (id) => {
+    for (const Model of Object.values(VOUCHER_MODELS)) {
+      const doc = await Model.findById(id);
+      if (doc) {
+        if (Model.schema.paths['partyLedger']) await doc.populate('partyLedger');
+        if (Model.schema.paths['bankCashLedger']) await doc.populate('bankCashLedger');
+        if (Model.schema.paths['entries.ledger']) await doc.populate('entries.ledger');
+        return doc;
+      }
+    }
+    return null;
+  };
+
+  export const deleteVoucherByIdAcrossAll = async (id) => {
+    for (const Model of Object.values(VOUCHER_MODELS)) {
+      const v = await Model.findById(id);
+      if (v) {
+        await Model.findByIdAndDelete(id);
+        return v;
+      }
+    }
+    return null;
+  };
+
+  export const hasLedgerTransactions = async (ledgerId) => {
+    for (const Model of Object.values(VOUCHER_MODELS)) {
+      const found = await Model.findOne({
+        $or: [
+          { 'entries.ledger': ledgerId },
+          { partyLedger: ledgerId },
+          { bankCashLedger: ledgerId }
+        ]
+      });
+      if (found) return true;
+    }
+    return false;
+  };

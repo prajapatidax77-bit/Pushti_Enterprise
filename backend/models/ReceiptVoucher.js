@@ -47,5 +47,8 @@ const receiptVoucherSchema = new mongoose.Schema({
 receiptVoucherSchema.index({ date: 1 });
 receiptVoucherSchema.index({ partyLedger: 1 });
 receiptVoucherSchema.index({ bankCashLedger: 1 });
+receiptVoucherSchema.index({ status: 1, date: -1, createdAt: -1 });
+receiptVoucherSchema.index({ status: 1, partyLedger: 1, date: 1 });
+receiptVoucherSchema.index({ status: 1, 'entries.ledger': 1, date: 1 });
 
 export const ReceiptVoucher = mongoose.models.ReceiptVoucher || mongoose.model('ReceiptVoucher', receiptVoucherSchema);

@@ -30,4 +30,7 @@ const ledgerSchema = new mongoose.Schema({
   isSystem: { type: Boolean, default: false }
 }, { timestamps: true });
 
+ledgerSchema.index({ groupName: 1, name: 1 });
+ledgerSchema.index({ ledgerType: 1, name: 1 });
+
 export const Ledger = mongoose.model('Ledger', ledgerSchema);

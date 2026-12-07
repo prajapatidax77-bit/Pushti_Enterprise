@@ -39,7 +39,7 @@ export const getLedgers = async (req, res, next) => {
       query.name = { $regex: search, $options: 'i' };
     }
 
-    const ledgers = await Ledger.find(query).populate('group').sort({ name: 1 });
+    const ledgers = await Ledger.find(query).populate('group').sort({ name: 1 }).lean();
     res.json({ success: true, data: ledgers });
   } catch (error) {
     next(error);

@@ -29,5 +29,7 @@ const journalVoucherSchema = new mongoose.Schema({
 });
 
 journalVoucherSchema.index({ date: 1 });
+journalVoucherSchema.index({ status: 1, date: -1, createdAt: -1 });
+journalVoucherSchema.index({ status: 1, 'entries.ledger': 1, date: 1 });
 
 export const JournalVoucher = mongoose.models.JournalVoucher || mongoose.model('JournalVoucher', journalVoucherSchema);
