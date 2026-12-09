@@ -54,17 +54,6 @@ export class ReportService {
       vouchers = await getAllVouchers(query, { date: 1, voucherNumber: 1 }, { populate: false });
     }
 
-    for (const v of priorVouchers) {
-      for (const entry of v.entries) {
-        if (getLedgerId(entry.ledger) === ledgerId.toString()) {
-          runningBalance += entry.entryType === 'Debit' ? entry.amount : -entry.amount;
-        }
-      }
-    }
-
-    const openingBalanceAmt = Math.abs(runningBalance);
-    const openingBalanceType = runningBalance >= 0 ? 'Debit' : 'Credit';
-
     let totalDebit = 0;
     let totalCredit = 0;
 

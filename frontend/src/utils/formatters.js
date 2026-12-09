@@ -7,6 +7,15 @@ export const formatCurrency = (amount) => {
   });
 };
 
+export const formatWholeCurrency = (amount) => {
+  if (amount === undefined || amount === null || isNaN(amount)) return '₹ 0';
+  const num = Math.round(Number(amount));
+  return '₹ ' + num.toLocaleString('en-IN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  });
+};
+
 export const formatDate = (date) => {
   if (!date) return '-';
   const d = new Date(date);
@@ -33,4 +42,13 @@ export const getBalanceBadge = (amount, type) => {
     text: `${formatCurrency(amount)} ${type === 'Debit' ? 'Dr' : 'Cr'}`,
     color: isDr ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'
   };
+};
+
+export const formatCompanyPhones = (company) => {
+  const primary = (company?.mobileNumber || company?.phoneNumber || company?.phone || '').trim();
+  const alternate = (company?.alternatePhone || '').trim();
+  if (primary && alternate && primary !== alternate) {
+    return `${primary} , ${alternate}`;
+  }
+  return primary || alternate || '';
 };

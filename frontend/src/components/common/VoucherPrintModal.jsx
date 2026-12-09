@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, formatCompanyPhones } from '../../utils/formatters';
 import { useApp } from '../../context/AppContext';
 
 const VoucherPrintModal = ({ voucher, onClose }) => {
@@ -55,7 +55,7 @@ const VoucherPrintModal = ({ voucher, onClose }) => {
               {company?.address ? `${company.address}, ` : ''}{company?.city || ''}, {company?.state || ''} {company?.pincode ? `- ${company.pincode}` : ''}
             </p>
             <p className="text-xs font-bold text-gray-900">
-              <span className="font-extrabold text-black">Phone No:</span> {company?.mobileNumber || '-'} <span className="mx-1 text-gray-500">|</span> <span className="font-extrabold text-black">Email:</span> {company?.email || '-'}
+              <span className="font-extrabold text-black">Phone No:</span> {formatCompanyPhones(company) || '-'} <span className="mx-1 text-gray-500">|</span> <span className="font-extrabold text-black">Email:</span> {company?.email || '-'}
             </p>
           </div>
 
