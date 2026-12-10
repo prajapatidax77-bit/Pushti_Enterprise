@@ -1,12 +1,12 @@
 import { JournalVoucher } from '../models/JournalVoucher.js';
+import { generateNextVoucherNumber } from '../models/voucherModels.js';
 import { Ledger } from '../models/Ledger.js';
 import { AccountingEngine } from '../services/accountingEngine.js';
 import { validateVoucherPayload } from '../validators/voucherValidator.js';
 
 export const getNextJournalNumber = async (req, res, next) => {
   try {
-    const count = await JournalVoucher.countDocuments();
-    const nextNumber = `JRN-${String(count + 1).padStart(4, '0')}`;
+    const nextNumber = await generateNextVoucherNumber('Journal');
     res.json({ success: true, data: { nextNumber } });
   } catch (error) {
     next(error);
@@ -81,6 +81,12 @@ export const createJournalVoucher = async (req, res, next) => {
     if (!validation.isValid) {
       return res.status(400).json({ success: false, message: validation.errors.join(', ') });
     }
+    payload.voucherNumber = String(payload.voucherNumber).trim();
+
+    const duplicate = await JournalVoucher.findOne({ voucherNumber: payload.voucherNumber }).select('_id').lean();
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: `Voucher number "${payload.voucherNumber}" already exists` });
+    }
 
     const { totalDebit, totalCredit } = AccountingEngine.validateEntries(payload.entries);
 
@@ -94,27 +100,27 @@ export const createJournalVoucher = async (req, res, next) => {
       entry.balanceTypeSnapshot = led.balanceType;
     }
 
-      const voucher = new JournalVoucher({
-        ...payload,
-        totalDebit,
-        totalCredit,
-        createdBy: req.user ? req.user._id : null
-      });
+    const voucher = new JournalVoucher({
+      ...payload,
+      totalDebit,
+      totalCredit,
+      createdBy: req.user ? req.user._id : null
+    });
 
-      await voucher.save();
+    await voucher.save();
 
-      for(const entry of voucher.entries) {
-        await AccountingEngine.updateLedgerBalance(entry.ledger, entry.entryType, entry.amount);
-  }
+    for (const entry of voucher.entries) {
+      await AccountingEngine.updateLedgerBalance(entry.ledger, entry.entryType, entry.amount);
+    }
 
     res.status(201).json({
-    success: true,
-    message: 'Journal voucher posted successfully',
-    data: voucher
-  });
-} catch (error) {
-  next(error);
-}
+      success: true,
+      message: 'Journal voucher posted successfully',
+      data: voucher
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const deleteJournalVoucher = async (req, res, next) => {

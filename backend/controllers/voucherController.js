@@ -1,5 +1,6 @@
 import {
   getModelByVoucherType,
+  generateNextVoucherNumber,
   getAllVouchers,
   countAllVouchers,
   findVoucherByIdAcrossAll,
@@ -13,17 +14,7 @@ import { validateVoucherPayload } from '../validators/voucherValidator.js';
 export const getNextVoucherNumber = async (req, res, next) => {
   try {
     const { type } = req.params;
-    const Model = getModelByVoucherType(type);
-    const count = Model ? await Model.countDocuments() : 0;
-    const prefix = {
-      Purchase: 'PUR-',
-      Sales: 'SAL-',
-      Payment: 'PMT-',
-      Receipt: 'RCT-',
-      Journal: 'JRN-'
-    }[type] || 'VCH-';
-
-    const nextNumber = `${prefix}${String(count + 1).padStart(4, '0')}`;
+    const nextNumber = await generateNextVoucherNumber(type);
     res.json({ success: true, data: { nextNumber } });
   } catch (error) {
     next(error);
@@ -116,10 +107,25 @@ export const getVoucherById = async (req, res, next) => {
 
 export const createVoucher = async (req, res, next) => {
   try {
-    const payload = req.body;
+    const payload = { ...req.body };
     const validation = validateVoucherPayload(payload);
     if (!validation.isValid) {
       return res.status(400).json({ success: false, message: validation.errors.join(', ') });
+    }
+    payload.voucherNumber = String(payload.voucherNumber).trim();
+
+    // Pick the dedicated model matching voucherType
+    const Model = getModelByVoucherType(payload.voucherType);
+    if (!Model) {
+      return res.status(400).json({ success: false, message: `Unknown voucher type ${payload.voucherType}` });
+    }
+
+    const duplicate = await Model.findOne({ voucherNumber: payload.voucherNumber }).select('_id').lean();
+    if (duplicate) {
+      return res.status(400).json({
+        success: false,
+        message: `Voucher number "${payload.voucherNumber}" already exists`
+      });
     }
 
     // Validate Double-Entry balancing
@@ -134,12 +140,6 @@ export const createVoucher = async (req, res, next) => {
       entry.ledgerName = led.name;
       entry.currentBalanceSnapshot = led.currentBalance;
       entry.balanceTypeSnapshot = led.balanceType;
-    }
-
-    // Pick the dedicated model matching voucherType
-    const Model = getModelByVoucherType(payload.voucherType);
-    if (!Model) {
-      return res.status(400).json({ success: false, message: `Unknown voucher type ${payload.voucherType}` });
     }
 
     // Create Voucher in its own collection with its own schema
@@ -214,21 +214,26 @@ export const updateVoucher = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Voucher not found' });
     }
 
-    const payload = req.body;
+    const payload = { ...req.body };
     const validation = validateVoucherPayload(payload);
     if (!validation.isValid) {
       return res.status(400).json({ success: false, message: validation.errors.join(', ') });
     }
+    payload.voucherNumber = String(payload.voucherNumber).trim();
 
-    // 1. Reverse previous ledger entries
-    for (const entry of existing.entries) {
-      await AccountingEngine.updateLedgerBalance(entry.ledger, entry.entryType, entry.amount, true);
+    const Model = getModelByVoucherType(existing.voucherType);
+    const duplicate = await Model.findOne({
+      voucherNumber: payload.voucherNumber,
+      _id: { $ne: id }
+    }).select('_id').lean();
+    if (duplicate) {
+      return res.status(400).json({
+        success: false,
+        message: `Voucher number "${payload.voucherNumber}" already exists`
+      });
     }
 
-    // 2. Reverse previous bill references
-    await AccountingEngine.reverseBillReference(existing);
-
-    // 3. Snapshot new entries
+    // Validate & snapshot new entries BEFORE reversing existing balances
     const { totalDebit, totalCredit } = AccountingEngine.validateEntries(payload.entries);
     for (const entry of payload.entries) {
       const led = await Ledger.findById(entry.ledger);
@@ -240,8 +245,15 @@ export const updateVoucher = async (req, res, next) => {
       entry.balanceTypeSnapshot = led.balanceType;
     }
 
-    // 4. Update the document in its dedicated model
-    const Model = getModelByVoucherType(existing.voucherType);
+    // 1. Reverse previous ledger entries
+    for (const entry of existing.entries) {
+      await AccountingEngine.updateLedgerBalance(entry.ledger, entry.entryType, entry.amount, true);
+    }
+
+    // 2. Reverse previous bill references
+    await AccountingEngine.reverseBillReference(existing);
+
+    // 3. Update the document in its dedicated model
     const updated = await Model.findByIdAndUpdate(
       id,
       {

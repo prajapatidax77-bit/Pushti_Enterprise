@@ -9,7 +9,8 @@ import {
   Trash2,
   Calendar,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Pencil
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
@@ -123,6 +124,12 @@ const JournalVoucher = () => {
       return;
     }
 
+    const trimmedVoucherNo = voucherNumber.trim();
+    if (!trimmedVoucherNo) {
+      toast.error('Please enter Voucher No');
+      return;
+    }
+
     const postEntries = entries.map(e => ({
       ledger: e.ledger,
       ledgerName: e.ledgerName,
@@ -133,7 +140,7 @@ const JournalVoucher = () => {
 
     const payload = {
       voucherType: 'Journal',
-      voucherNumber,
+      voucherNumber: trimmedVoucherNo,
       date,
       entries: postEntries,
       narration: narration ? narration.trim() : ''
@@ -143,7 +150,7 @@ const JournalVoucher = () => {
       setLoading(true);
       if (editId) {
         await api.put(`/vouchers/${editId}`, payload);
-        toast.success(`Journal Voucher ${voucherNumber} updated successfully!`);
+        toast.success(`Journal Voucher ${trimmedVoucherNo} updated successfully!`);
         navigate('/reports/journal-register');
       } else {
         await api.post('/vouchers', payload);
@@ -201,9 +208,18 @@ const JournalVoucher = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
-            <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#D6D6D6] font-mono">
+            <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#D6D6D6] focus-within:border-[#1976D2] font-mono">
               <span className="text-gray-500 font-semibold">Voucher No:</span>
-              <span className="font-bold text-[#0D47A1]">{voucherNumber || 'JRN-0001'}</span>
+              <input
+                type="text"
+                value={voucherNumber}
+                onChange={(e) => setVoucherNumber(e.target.value)}
+                placeholder="JRN-0001"
+                required
+                title="Click to edit Voucher No"
+                className="w-24 sm:w-28 bg-transparent font-bold text-[#0D47A1] outline-none"
+              />
+              <Pencil className="w-3 h-3 text-gray-400 shrink-0" />
             </div>
             <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#D6D6D6]">
               <Calendar className="w-3.5 h-3.5 text-purple-600" />

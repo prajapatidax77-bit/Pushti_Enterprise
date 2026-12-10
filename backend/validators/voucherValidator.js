@@ -4,7 +4,7 @@ export const validateVoucherPayload = (data) => {
   if (!['Purchase', 'Sales', 'Payment', 'Receipt', 'Journal'].includes(data.voucherType)) {
     errors.push('Invalid voucherType');
   }
-  if (!data.voucherNumber) errors.push('voucherNumber is required');
+  if (!data.voucherNumber || !String(data.voucherNumber).trim()) errors.push('voucherNumber is required');
   if (!data.date) errors.push('date is required');
 
   if (!data.entries || !Array.isArray(data.entries) || data.entries.length < 2) {

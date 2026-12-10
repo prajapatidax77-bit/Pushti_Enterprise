@@ -128,7 +128,7 @@ const BillingPage = () => {
         baseAmount: baseAmt,
         otherCharges: ocRounded,
         amount: amt,
-        formulaStr: `${q} ÷ 1.03 = ${effQty.toFixed(3)} KG × ₹${r} = ₹${baseAmt}${chargeStr} = ₹${amt}`
+        formulaStr: `${q} KG ÷ 1.03 = ${effQty.toFixed(2)} LTR × ₹${r} = ₹${baseAmt}${chargeStr} = ₹${amt}`
       };
     } else {
       const rawBaseAmt = q * r;
@@ -391,13 +391,23 @@ const BillingPage = () => {
     );
   }, [invoices, searchTerm]);
 
+  // Helper: always compute quantity in LTR (for KG, qty / 1.03)
+  const getLtrQty = (item) => {
+    const q = Number(item?.qty) || 0;
+    if (item?.unit === 'KG') {
+      const eff = Number(item?.effectiveQty);
+      return eff > 0 ? eff : q / 1.03;
+    }
+    return q;
+  };
+
   // Totals
   const totalAmount = useMemo(() => {
     return filteredInvoices.reduce((sum, item) => sum + Math.round(Number(item.amount) || 0), 0);
   }, [filteredInvoices]);
 
   const totalQty = useMemo(() => {
-    return filteredInvoices.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    return filteredInvoices.reduce((sum, item) => sum + getLtrQty(item), 0);
   }, [filteredInvoices]);
 
   // Export full table to Excel
@@ -420,7 +430,7 @@ const BillingPage = () => {
         'Item Name': inv.itemName,
         'Qty Entered': inv.qty,
         'Unit': inv.unit,
-        'Effective Qty': inv.unit === 'KG' ? Number(inv.effectiveQty).toFixed(3) : inv.qty,
+        'Effective Qty (LTR)': Number(getLtrQty(inv).toFixed(3)),
         'Rate (₹)': inv.rate
       };
       if (hasOtherCharges) {
@@ -442,9 +452,9 @@ const BillingPage = () => {
       'Driver Name': '',
       'Driver Contact': '',
       'Item Name': '',
-      'Qty Entered': totalQty,
-      'Unit': '',
-      'Effective Qty': '',
+      'Qty Entered': '',
+      'Unit': 'LTR',
+      'Effective Qty (LTR)': Number(totalQty.toFixed(3)),
       'Rate (₹)': 'TOTAL BILLING AMOUNT:'
     };
     if (hasOtherCharges) {
@@ -483,8 +493,8 @@ const BillingPage = () => {
         inv.driverName || '-',
         inv.driverNo || '-',
         inv.itemName,
-        inv.unit === 'KG' ? `${inv.qty} (Eff: ${Number(inv.effectiveQty).toFixed(2)})` : String(inv.qty),
-        inv.unit,
+        getLtrQty(inv).toFixed(2),
+        'LTR',
         formatCurrency(inv.rate)
       ];
       if (hasOtherCharges) {
@@ -669,13 +679,14 @@ const BillingPage = () => {
       });
 
       const isKg = item.unit === 'KG';
+      const ltrQty = getLtrQty(item);
       const oc = Math.round(Number(item.otherCharges) || 0);
       const totalAmt = Math.round(Number(item.amount) || 0);
       const baseAmt = oc > 0 ? Math.max(0, totalAmt - oc) : totalAmt;
       const calcNote = isKg
-        ? `Formula: Qty (${item.qty} KG) / 1.03 = ${Number(item.effectiveQty).toFixed(3)} KG x Rs. ${item.rate} = Rs. ${baseAmt.toLocaleString('en-IN')}` +
+        ? `Formula: Qty (${item.qty} KG) / 1.03 = ${ltrQty.toFixed(2)} LTR x Rs. ${item.rate} = Rs. ${baseAmt.toLocaleString('en-IN')}` +
         (oc > 0 ? ` + Other Charges Rs. ${oc.toLocaleString('en-IN')} = Rs. ${totalAmt.toLocaleString('en-IN')}` : '')
-        : `Formula: Qty (${item.qty} LTR) x Rs. ${item.rate} = Rs. ${baseAmt.toLocaleString('en-IN')}` +
+        : `Formula: Qty (${ltrQty.toFixed(2)} LTR) x Rs. ${item.rate} = Rs. ${baseAmt.toLocaleString('en-IN')}` +
         (oc > 0 ? ` + Other Charges Rs. ${oc.toLocaleString('en-IN')} = Rs. ${totalAmt.toLocaleString('en-IN')}` : '');
 
       const tableStartY = boxY + boxH + 5;
@@ -684,8 +695,8 @@ const BillingPage = () => {
         [
           '1',
           item.itemName,
-          String(item.qty),
-          item.unit,
+          ltrQty.toFixed(2),
+          'LTR',
           Number(item.rate).toFixed(2),
           baseAmt.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
         ]
@@ -1288,9 +1299,9 @@ const BillingPage = () => {
                       {inv.driverNo || '-'}
                     </td>
                     <td className="font-medium text-gray-800">{inv.itemName}</td>
-                    <td className="text-right font-mono">
+                    <td className="text-right font-mono whitespace-nowrap">
                       <span className="font-bold text-gray-900">
-                        {inv.qty} {inv.unit}
+                        {inv.unit === 'KG' ? getLtrQty(inv).toFixed(2) : inv.qty} LTR
                       </span>
                     </td>
                     <td className="text-right font-mono text-gray-800">
@@ -1366,7 +1377,7 @@ const BillingPage = () => {
                     Total Billing Summary ({filteredInvoices.length} Bills):
                   </td>
                   <td className="p-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                    {totalQty.toFixed(2)}
+                    {totalQty.toFixed(2)} LTR
                   </td>
                   <td className="p-2.5 text-right font-mono text-gray-600">-</td>
                   <td className="p-2.5 text-right font-mono text-gray-600">-</td> {/* Other charges total (optional) */}

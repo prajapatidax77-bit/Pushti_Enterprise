@@ -8,7 +8,8 @@ import {
   Plus,
   Trash2,
   CheckCircle2,
-  Calendar
+  Calendar,
+  Pencil
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VoucherPrintModal from '../../components/common/VoucherPrintModal';
@@ -151,6 +152,11 @@ const SalesVoucher = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const trimmedVoucherNo = voucherNumber.trim();
+    if (!trimmedVoucherNo) {
+      toast.error('Please enter Voucher / Bill No');
+      return;
+    }
     if (!selectedParty) {
       toast.error('Please select Party / Customer Account');
       return;
@@ -166,7 +172,7 @@ const SalesVoucher = () => {
         ledgerName: selectedParty.name,
         entryType: 'Debit',
         amount: totalDebit,
-        particulars: `By ${selectedParty.name} (Invoice ${voucherNumber})`
+        particulars: `By ${selectedParty.name} (Invoice ${trimmedVoucherNo})`
       },
       ...entries
         .filter(e => Number(e.amount) > 0 && e.ledger)
@@ -181,13 +187,13 @@ const SalesVoucher = () => {
 
     const payload = {
       voucherType: 'Sales',
-      voucherNumber,
+      voucherNumber: trimmedVoucherNo,
       date,
       partyLedger: selectedParty._id,
       partyName: selectedParty.name,
       partyType: selectedParty.groupName === 'Sundry Debtors' ? 'Customer' : 'Other',
       referenceType,
-      referenceNo: voucherNumber,
+      referenceNo: trimmedVoucherNo,
       entries: postEntries,
       narration: narration ? narration.trim() : ''
     };
@@ -196,7 +202,7 @@ const SalesVoucher = () => {
       setLoading(true);
       if (editId) {
         await api.put(`/vouchers/${editId}`, payload);
-        toast.success(`Sales Voucher ${voucherNumber} updated successfully!`);
+        toast.success(`Sales Voucher ${trimmedVoucherNo} updated successfully!`);
         navigate('/reports/sales-register');
       } else {
         await api.post('/vouchers', payload);
@@ -282,294 +288,303 @@ const SalesVoucher = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
-            <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#C8E6C9] font-mono">
-              <span className="text-gray-500 font-semibold">Voucher / Bill No:</span>
-              <span className="font-bold text-[#0D47A1]">{voucherNumber || 'SAL-0001'}</span>
-            </div>
-            <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#C8E6C9]">
-              <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="bg-transparent font-medium text-gray-800 outline-none cursor-pointer"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Voucher Form */}
-        <form onSubmit={handleSave} className="p-3 sm:p-6 space-y-4 text-xs">
-          {/* Party A/c Name & Balance */}
-          <div className="bg-white p-4 rounded border border-[#C8E6C9] shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2 space-y-1">
-              <label className="block font-bold text-gray-800 uppercase tracking-wider text-[11px]">
-                Party A/c Name (Customer / Cash / Bank) <span className="text-emerald-600">*</span>
-              </label>
-              <SearchableSelect
-                required
-                accent="emerald"
-                value={selectedPartyId}
-              onChange={(val) => handlePartyChange(val)}
-              placeholder="-- Select Party Ledger --"
-              searchPlaceholder="Search customer, cash or bank..."
-              className="bg-[#FCFDFC]"
-              options={[
-                ...partyLedgers
-                  .filter(l => l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer')
-                  .map(c => ({
-                    value: c._id,
-                    label: c.name,
-                    sublabel: 'Debtor',
-                    group: 'Sundry Debtors (Customers)',
-                    badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`,
-                    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  })),
-                ...partyLedgers
-                  .filter(l => l.groupName === 'Cash-in-Hand')
-                  .map(c => ({
-                    value: c._id,
-                    label: c.name,
-                    group: 'Cash-in-Hand',
-                    badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`
-                  })),
-                ...partyLedgers
-                  .filter(l => l.groupName === 'Bank Accounts')
-                  .map(b => ({
-                    value: b._id,
-                    label: b.name,
-                    group: 'Bank Accounts',
-                    badge: `${formatCurrency(b.currentBalance)} ${b.balanceType}`
-                  }))
-              ]}
-              />
-
-              {/* Real-time Party Current Balance */}
-              {selectedParty && (
-                <div className="flex items-center justify-between text-[11px] pt-1 text-gray-600 font-mono">
-                  <span>Current Ledger Balance:</span>
-                  <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    {formatCurrency(selectedParty.currentBalance)} {selectedParty.balanceType || 'Dr'}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Terms and Reference */}
-            <div className="space-y-2 border-l border-gray-100 pl-4">
-              <div>
-                <label className="block font-semibold text-gray-700 text-[11px] mb-1">Reference Type</label>
-                <SearchableSelect
-                  size="sm"
-                  searchable={false}
-                  accent="emerald"
-                  value={referenceType}
-                onChange={(val) => setReferenceType(val)}
-                menuMinWidth={210}
-                options={[
-                  { value: 'New Ref', label: 'New Ref', sublabel: 'Generate Receivable Bill' },
-                  { value: 'On Account', label: 'On Account', sublabel: 'General account credit' }
-                ]}
+              <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#C8E6C9] focus-within:border-[#1976D2] font-mono">
+                <span className="text-gray-500 font-semibold">Voucher / Bill No:</span>
+                <input
+                  type="text"
+                  value={voucherNumber}
+                  onChange={(e) => setVoucherNumber(e.target.value)}
+                  placeholder="SAL-0001"
+                  required
+                  title="Click to edit Voucher No"
+                  className="w-24 sm:w-28 bg-transparent font-bold text-[#0D47A1] outline-none"
+                />
+                <Pencil className="w-3 h-3 text-gray-400 shrink-0" />
+              </div>
+              <div className="flex items-center space-x-1.5 bg-white px-3 py-1 rounded border border-[#C8E6C9]">
+                <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="bg-transparent font-medium text-gray-800 outline-none cursor-pointer"
                 />
               </div>
             </div>
           </div>
 
-          {/* Particulars & Debit/Credit Table */}
-          <div className="bg-white rounded border border-[#C8E6C9] overflow-x-auto shadow-sm">
-            <table className="w-full border-collapse text-xs min-w-[650px]">
-              <thead>
-                <tr className="bg-[#E8F5E9] text-[#0D47A1] border-b border-[#C8E6C9]">
-                  <th className="p-2.5 text-left w-10">#</th>
-                  <th className="p-2.5 text-left">Particulars / Account Head</th>
-                  <th className="p-2.5 text-left w-48">Description / Line Note</th>
-                  <th className="p-2.5 text-right w-36">Debit (₹)</th>
-                  <th className="p-2.5 text-right w-36">Credit (₹)</th>
-                  <th className="p-2.5 text-center w-12"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Party Debit Row (Auto-calculated Invoice Gross Receivable) */}
-                <tr className="bg-emerald-50/50 border-b border-[#C8E6C9] font-semibold">
-                  <td className="p-2 text-center text-gray-400 font-mono">&bull;</td>
-                  <td className="p-2 text-gray-800">
-                    <span className="text-[#0D47A1] font-bold">
-                      {selectedParty ? selectedParty.name : 'Party Account (Debit Receivable)'}
+          {/* Voucher Form */}
+          <form onSubmit={handleSave} className="p-3 sm:p-6 space-y-4 text-xs">
+            {/* Party A/c Name & Balance */}
+            <div className="bg-white p-4 rounded border border-[#C8E6C9] shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-2 space-y-1">
+                <label className="block font-bold text-gray-800 uppercase tracking-wider text-[11px]">
+                  Party A/c Name (Customer / Cash / Bank) <span className="text-emerald-600">*</span>
+                </label>
+                <SearchableSelect
+                  required
+                  accent="emerald"
+                  value={selectedPartyId}
+                  onChange={(val) => handlePartyChange(val)}
+                  placeholder="-- Select Party Ledger --"
+                  searchPlaceholder="Search customer, cash or bank..."
+                  className="bg-[#FCFDFC]"
+                  options={[
+                    ...partyLedgers
+                      .filter(l => l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer')
+                      .map(c => ({
+                        value: c._id,
+                        label: c.name,
+                        sublabel: 'Debtor',
+                        group: 'Sundry Debtors (Customers)',
+                        badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`,
+                        badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      })),
+                    ...partyLedgers
+                      .filter(l => l.groupName === 'Cash-in-Hand')
+                      .map(c => ({
+                        value: c._id,
+                        label: c.name,
+                        group: 'Cash-in-Hand',
+                        badge: `${formatCurrency(c.currentBalance)} ${c.balanceType}`
+                      })),
+                    ...partyLedgers
+                      .filter(l => l.groupName === 'Bank Accounts')
+                      .map(b => ({
+                        value: b._id,
+                        label: b.name,
+                        group: 'Bank Accounts',
+                        badge: `${formatCurrency(b.currentBalance)} ${b.balanceType}`
+                      }))
+                  ]}
+                />
+
+                {/* Real-time Party Current Balance */}
+                {selectedParty && (
+                  <div className="flex items-center justify-between text-[11px] pt-1 text-gray-600 font-mono">
+                    <span>Current Ledger Balance:</span>
+                    <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      {formatCurrency(selectedParty.currentBalance)} {selectedParty.balanceType || 'Dr'}
                     </span>
-                    <span className="text-[10px] text-gray-500 ml-2">(Auto-Debit for Invoice Gross)</span>
-                  </td>
-                  <td className="p-2 text-gray-500 text-[11px] italic">Gross Bill Receivable</td>
-                  <td className="p-2 text-right font-mono font-bold text-emerald-800 text-sm">
-                    {formatCurrency(totalDebit)}
-                  </td>
-                  <td className="p-2 text-right text-gray-400 font-mono">-</td>
-                  <td></td>
-                </tr>
+                  </div>
+                )}
+              </div>
 
-                {/* Sales & Account Head Credit Rows */}
-                {entries.map((row, idx) => (
-                  <tr key={idx} className="border-b border-gray-100 hover:bg-[#F4FAF6]">
-                    <td className="p-2 text-center text-gray-400 font-mono">{idx + 1}</td>
-                    <td className="p-2">
-                      <SearchableSelect
-                        size="sm"
-                        required
-                        accent="emerald"
-                        value={row.ledger}
-                      onChange={(val) => handleRowChange(idx, 'ledger', val)}
-                      placeholder="-- Select Account Head --"
-                      searchPlaceholder="Search sales, tax, cash or bank..."
-                      menuMinWidth={300}
-                      options={[
-                        ...salesGroup.map(l => ({
-                          value: l._id,
-                          label: l.name,
-                          group: 'Sales Accounts (Sale A/C)',
-                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
-                        })),
-                        ...cashGroup.map(l => ({
-                          value: l._id,
-                          label: l.name,
-                          group: 'Cash-in-Hand',
-                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
-                        })),
-                        ...bankGroup.map(l => ({
-                          value: l._id,
-                          label: l.name,
-                          group: 'Bank Accounts',
-                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
-                        })),
-                        ...taxGroup.map(l => ({
-                          value: l._id,
-                          label: l.name,
-                          group: 'Duties & Taxes (GST Output)',
-                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
-                        })),
-                        ...otherGroup.map(l => ({
-                          value: l._id,
-                          label: l.name,
-                          sublabel: l.groupName,
-                          group: 'Direct / Indirect Incomes',
-                          badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
-                        }))
-                      ]}
-                      />
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="text"
-                        value={row.particulars}
-                        onChange={(e) => handleRowChange(idx, 'particulars', e.target.value)}
-                        className="w-full border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-[#1976D2]"
-                        placeholder="Item / note..."
-                      />
-                    </td>
-                    <td className="p-2 text-right text-gray-400 font-mono">-</td>
-                    <td className="p-2 text-right">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={row.amount}
-                        onChange={(e) => handleRowChange(idx, 'amount', e.target.value)}
-                        className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs text-right font-mono font-bold text-gray-900 focus:outline-none focus:border-[#1976D2]"
-                      />
-                    </td>
-                    <td className="p-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveRow(idx)}
-                        className="text-gray-400 hover:text-rose-600 p-1"
-                        title="Remove Line"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-[#E8F5E9] font-bold border-t-2 border-[#C8E6C9] text-xs">
-                  <td colSpan="3" className="p-2.5 text-right uppercase tracking-wider text-gray-700">
-                    Grand Total Debit / Credit:
-                  </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
-                    {formatCurrency(totalDebit)}
-                  </td>
-                  <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
-                    {formatCurrency(totalCredit)}
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-
-            {/* Add Row Button */}
-            <div className="p-2.5 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="flex items-center space-x-1 text-[#1976D2] hover:text-[#0D47A1] font-semibold px-2 py-1 rounded hover:bg-sky-50 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Particulars Line</span>
-              </button>
-
-              <div className="flex items-center space-x-1 text-emerald-700 font-semibold text-xs">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Double-Entry Balanced (Debit = Credit)</span>
+              {/* Terms and Reference */}
+              <div className="space-y-2 border-l border-gray-100 pl-4">
+                <div>
+                  <label className="block font-semibold text-gray-700 text-[11px] mb-1">Reference Type</label>
+                  <SearchableSelect
+                    size="sm"
+                    searchable={false}
+                    accent="emerald"
+                    value={referenceType}
+                    onChange={(val) => setReferenceType(val)}
+                    menuMinWidth={210}
+                    options={[
+                      { value: 'New Ref', label: 'New Ref', sublabel: 'Generate Receivable Bill' },
+                      { value: 'On Account', label: 'On Account', sublabel: 'General account credit' }
+                    ]}
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Narration */}
-          <div className="bg-white p-3 rounded border border-[#C8E6C9] space-y-1">
-            <label className="block font-semibold text-gray-700 text-[11px] uppercase tracking-wide">
-              Narration:
-            </label>
-            <textarea
-              rows="2"
-              value={narration}
-              onChange={(e) => setNarration(e.target.value)}
-              placeholder="Enter narration (optional)..."
-              className="w-full border border-gray-300 rounded p-2 text-xs focus:outline-none focus:border-[#1976D2]"
-            ></textarea>
-          </div>
+            {/* Particulars & Debit/Credit Table */}
+            <div className="bg-white rounded border border-[#C8E6C9] overflow-x-auto shadow-sm">
+              <table className="w-full border-collapse text-xs min-w-[650px]">
+                <thead>
+                  <tr className="bg-[#E8F5E9] text-[#0D47A1] border-b border-[#C8E6C9]">
+                    <th className="p-2.5 text-left w-10">#</th>
+                    <th className="p-2.5 text-left">Particulars / Account Head</th>
+                    <th className="p-2.5 text-left w-48">Description / Line Note</th>
+                    <th className="p-2.5 text-right w-36">Debit (₹)</th>
+                    <th className="p-2.5 text-right w-36">Credit (₹)</th>
+                    <th className="p-2.5 text-center w-12"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/* Party Debit Row (Auto-calculated Invoice Gross Receivable) */}
+                  <tr className="bg-emerald-50/50 border-b border-[#C8E6C9] font-semibold">
+                    <td className="p-2 text-center text-gray-400 font-mono">&bull;</td>
+                    <td className="p-2 text-gray-800">
+                      <span className="text-[#0D47A1] font-bold">
+                        {selectedParty ? selectedParty.name : 'Party Account (Debit Receivable)'}
+                      </span>
+                      <span className="text-[10px] text-gray-500 ml-2">(Auto-Debit for Invoice Gross)</span>
+                    </td>
+                    <td className="p-2 text-gray-500 text-[11px] italic">Gross Bill Receivable</td>
+                    <td className="p-2 text-right font-mono font-bold text-emerald-800 text-sm">
+                      {formatCurrency(totalDebit)}
+                    </td>
+                    <td className="p-2 text-right text-gray-400 font-mono">-</td>
+                    <td></td>
+                  </tr>
 
-          {/* Action Buttons Toolbar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate('/reports/sales-register')}
-              className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
-            >
-              View Sales Register
-            </button>
+                  {/* Sales & Account Head Credit Rows */}
+                  {entries.map((row, idx) => (
+                    <tr key={idx} className="border-b border-gray-100 hover:bg-[#F4FAF6]">
+                      <td className="p-2 text-center text-gray-400 font-mono">{idx + 1}</td>
+                      <td className="p-2">
+                        <SearchableSelect
+                          size="sm"
+                          required
+                          accent="emerald"
+                          value={row.ledger}
+                          onChange={(val) => handleRowChange(idx, 'ledger', val)}
+                          placeholder="-- Select Account Head --"
+                          searchPlaceholder="Search sales, tax, cash or bank..."
+                          menuMinWidth={300}
+                          options={[
+                            ...salesGroup.map(l => ({
+                              value: l._id,
+                              label: l.name,
+                              group: 'Sales Accounts (Sale A/C)',
+                              badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                            })),
+                            ...cashGroup.map(l => ({
+                              value: l._id,
+                              label: l.name,
+                              group: 'Cash-in-Hand',
+                              badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                            })),
+                            ...bankGroup.map(l => ({
+                              value: l._id,
+                              label: l.name,
+                              group: 'Bank Accounts',
+                              badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                            })),
+                            ...taxGroup.map(l => ({
+                              value: l._id,
+                              label: l.name,
+                              group: 'Duties & Taxes (GST Output)',
+                              badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                            })),
+                            ...otherGroup.map(l => ({
+                              value: l._id,
+                              label: l.name,
+                              sublabel: l.groupName,
+                              group: 'Direct / Indirect Incomes',
+                              badge: `${formatCurrency(l.currentBalance)} ${l.balanceType}`
+                            }))
+                          ]}
+                        />
+                      </td>
+                      <td className="p-2">
+                        <input
+                          type="text"
+                          value={row.particulars}
+                          onChange={(e) => handleRowChange(idx, 'particulars', e.target.value)}
+                          className="w-full border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-[#1976D2]"
+                          placeholder="Item / note..."
+                        />
+                      </td>
+                      <td className="p-2 text-right text-gray-400 font-mono">-</td>
+                      <td className="p-2 text-right">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={row.amount}
+                          onChange={(e) => handleRowChange(idx, 'amount', e.target.value)}
+                          className="w-full border border-gray-300 rounded px-2.5 py-1 text-xs text-right font-mono font-bold text-gray-900 focus:outline-none focus:border-[#1976D2]"
+                        />
+                      </td>
+                      <td className="p-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRow(idx)}
+                          className="text-gray-400 hover:text-rose-600 p-1"
+                          title="Remove Line"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-[#E8F5E9] font-bold border-t-2 border-[#C8E6C9] text-xs">
+                    <td colSpan="3" className="p-2.5 text-right uppercase tracking-wider text-gray-700">
+                      Grand Total Debit / Credit:
+                    </td>
+                    <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                      {formatCurrency(totalDebit)}
+                    </td>
+                    <td className="p-2.5 text-right font-mono text-sm text-[#0D47A1]">
+                      {formatCurrency(totalCredit)}
+                    </td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
 
-            <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
+              {/* Add Row Button */}
+              <div className="p-2.5 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={handleAddRow}
+                  className="flex items-center space-x-1 text-[#1976D2] hover:text-[#0D47A1] font-semibold px-2 py-1 rounded hover:bg-sky-50 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Particulars Line</span>
+                </button>
+
+                <div className="flex items-center space-x-1 text-emerald-700 font-semibold text-xs">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Double-Entry Balanced (Debit = Credit)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Narration */}
+            <div className="bg-white p-3 rounded border border-[#C8E6C9] space-y-1">
+              <label className="block font-semibold text-gray-700 text-[11px] uppercase tracking-wide">
+                Narration:
+              </label>
+              <textarea
+                rows="2"
+                value={narration}
+                onChange={(e) => setNarration(e.target.value)}
+                placeholder="Enter narration (optional)..."
+                className="w-full border border-gray-300 rounded p-2 text-xs focus:outline-none focus:border-[#1976D2]"
+              ></textarea>
+            </div>
+
+            {/* Action Buttons Toolbar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
-                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
+                onClick={() => navigate('/reports/sales-register')}
+                className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer"
               >
-                Cancel [Esc]
+                View Sales Register
               </button>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
-              >
-                <Save className="w-4 h-4" />
-                <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Voucher' : 'Save Voucher [Ctrl+A]')}</span>
-              </button>
+              <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
+                <button
+                  type="button"
+                  onClick={() => navigate(-1)}
+                  className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded text-xs font-semibold cursor-pointer flex-1 sm:flex-none text-center"
+                >
+                  Cancel [Esc]
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex items-center justify-center space-x-1.5 px-6 py-2 bg-[#1976D2] hover:bg-[#0D47A1] text-white rounded text-xs font-bold shadow-md uppercase tracking-wider cursor-pointer flex-1 sm:flex-none text-center"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{loading ? (editId ? 'Updating...' : 'Posting...') : (editId ? 'Update Voucher' : 'Save Voucher [Ctrl+A]')}</span>
+                </button>
+              </div>
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
-    </div>
-  );
+      );
 };
 
-export default SalesVoucher;
+      export default SalesVoucher;
