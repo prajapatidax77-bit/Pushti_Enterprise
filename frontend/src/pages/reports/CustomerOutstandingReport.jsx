@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
+import { PartyBillNoCell, PartyBillsModal } from '../../components/common/PartyBillsModal';
 import {
   AlertCircle,
   CheckCircle2,
@@ -32,6 +33,7 @@ const CustomerOutstandingReport = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [viewMode, setViewMode] = useState('party'); // 'party' (1 entry per customer) | 'bill'
   const [expandedParties, setExpandedParties] = useState({});
+  const [selectedPartyBills, setSelectedPartyBills] = useState(null);
 
   const toggleExpand = (id) => {
     setExpandedParties(prev => ({ ...prev, [id]: !prev[id] }));
@@ -279,7 +281,7 @@ const CustomerOutstandingReport = () => {
               <tr>
                 <th className="w-10">#</th>
                 <th className="w-[250px]">Customer Name</th>
-                <th className="w-36">Bill / Ref No</th>
+                <th className="min-w-[170px] w-48">Bill / Ref No</th>
                 <th className="w-[150px]">Date</th>
                 <th className="w-[150px] text-right">Bill Total (₹)</th>
                 <th className="w-[150px] text-right">Received (₹)</th>
@@ -351,66 +353,72 @@ const CustomerOutstandingReport = () => {
                             )} */}
                           </div>
                         </td>
-                        <td className="font-mono font-bold text-blue-900 text-xs">
-                          {b.billNo}
-                        </td>
-                        <td className="font-mono text-center text-gray-700">{formatDate(b.billDate)}</td>
+                          <td>
+                            <PartyBillNoCell
+                              billNo={b.billNo}
+                              viewMode={viewMode}
+                              textClass="text-blue-900"
+                              buttonClass="bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+                              onViewAll={() => setSelectedPartyBills(b)}
+                            />
+                          </td>
+                          <td className="font-mono text-center text-gray-700">{formatDate(b.billDate)}</td>
 
-                        {/* Total Amount */}
-                        <td className="text-right font-mono font-semibold text-gray-900">
-                          {formatCurrency(b.totalAmount)}
-                        </td>
+                          {/* Total Amount */}
+                          <td className="text-right font-mono font-semibold text-gray-900">
+                            {formatCurrency(b.totalAmount)}
+                          </td>
 
-                        {/* Received Amount */}
-                        <td className="text-right font-mono font-semibold text-emerald-700">
-                          {formatCurrency(b.settledAmount)}
-                        </td>
+                          {/* Received Amount */}
+                          <td className="text-right font-mono font-semibold text-emerald-700">
+                            {formatCurrency(b.settledAmount)}
+                          </td>
 
-                        {/* Balance Due */}
-                        <td className="text-right font-mono font-bold">
-                          {isAdvance ? (
-                            <span className="text-purple-800 bg-purple-100 px-2 py-0.5 rounded text-xs font-mono font-bold border border-purple-200">
-                              {formatCurrency(b.advanceAmount || (b.settledAmount > b.totalAmount ? b.settledAmount - b.totalAmount : 0))}
-                            </span>
-                          ) : isPaid ? (
-                            <span className="text-emerald-700 flex items-center justify-end space-x-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 inline mr-1" />
-                              <span>{formatCurrency(0)}</span>
-                            </span>
-                          ) : (
-                            <span className="text-red-700 text-sm">
-                              {formatCurrency(b.balanceAmount)}
-                            </span>
-                          )}
-                        </td>
+                          {/* Balance Due */}
+                          <td className="text-right font-mono font-bold">
+                            {isAdvance ? (
+                              <span className="text-purple-800 bg-purple-100 px-2 py-0.5 rounded text-xs font-mono font-bold border border-purple-200">
+                                {formatCurrency(b.advanceAmount || (b.settledAmount > b.totalAmount ? b.settledAmount - b.totalAmount : 0))}
+                              </span>
+                            ) : isPaid ? (
+                              <span className="text-emerald-700 flex items-center justify-end space-x-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 inline mr-1" />
+                                <span>{formatCurrency(0)}</span>
+                              </span>
+                            ) : (
+                              <span className="text-red-700 text-sm">
+                                {formatCurrency(b.balanceAmount)}
+                              </span>
+                            )}
+                          </td>
 
-                        {/* Status Badge */}
-                        <td className="text-center">
-                          {isPaid && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
-                              PAID
-                            </span>
-                          )}
-                          {isPending && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                              <Clock className="w-3 h-3 mr-1 text-rose-600" />
-                              PENDING
-                            </span>
-                          )}
-                          {isPartial && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
-                              <AlertCircle className="w-3 h-3 mr-1 text-sky-600" />
-                              PARTIAL
-                            </span>
-                          )}
-                          {isAdvance && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
-                              <Sparkles className="w-3 h-3 mr-1 text-purple-600" />
-                              ADVANCE
-                            </span>
-                          )}
-                        </td>
+                          {/* Status Badge */}
+                          <td className="text-center">
+                            {isPaid && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
+                                PAID
+                              </span>
+                            )}
+                            {isPending && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                <Clock className="w-3 h-3 mr-1 text-rose-600" />
+                                PENDING
+                              </span>
+                            )}
+                            {isPartial && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                                <AlertCircle className="w-3 h-3 mr-1 text-sky-600" />
+                                PARTIAL
+                              </span>
+                            )}
+                            {isAdvance && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                                <Sparkles className="w-3 h-3 mr-1 text-purple-600" />
+                                ADVANCE
+                              </span>
+                            )}
+                          </td>
                       </tr>
 
                       {/* Expandable Sub-table for Party's Individual Bills */}
@@ -517,6 +525,14 @@ const CustomerOutstandingReport = () => {
           </table>
         </div>
       </div>
+
+      <PartyBillsModal
+        partyRecord={selectedPartyBills}
+        billNoLabel="Bill / Ref No"
+        settledLabel="Received"
+        accentColor="indigo"
+        onClose={() => setSelectedPartyBills(null)}
+      />
     </div >
   );
 };

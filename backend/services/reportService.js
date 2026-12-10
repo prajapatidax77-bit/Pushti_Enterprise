@@ -306,7 +306,7 @@ export class ReportService {
           partyLedgerId: p._id,
           billNo: 'OPENING-BAL',
           voucherNumber: 'OPENING-BAL',
-          billDate: p.createdAt || now,
+          billDate: p.openingBalanceDate || p.createdAt || now,
           dueDate: null,
           voucherType: 'Opening',
           totalAmount: openingDue,
@@ -448,7 +448,7 @@ export class ReportService {
           voucherNumber: advBillNo,
           billDate: partyVouchers.length > 0
             ? partyVouchers[partyVouchers.length - 1].date
-            : (p.createdAt || now),
+            : (p.openingBalanceDate || p.createdAt || now),
           dueDate: null,
           voucherType: isCustomer ? 'Receipt' : 'Payment',
           totalAmount: 0,
@@ -459,604 +459,604 @@ export class ReportService {
           advanceAmount: remainingCredit,
           isAdvance: true
         });
-      }
     }
+  }
 
-    // Include any orphan BillReference records whose partyLedger wasn't in targetParties
-    for (const b of bills) {
-      if (matchedBillIds.has(b._id.toString())) continue;
-      const isAdvance = b.settledAmount > b.totalAmount || b.status === 'Advance' || (b.advanceAmount > 0);
-      const advAmt = isAdvance ? round2(Math.max(b.advanceAmount || 0, b.settledAmount - b.totalAmount)) : 0;
-      const due = b.dueDate || b.billDate;
-      const diffTime = now.getTime() - new Date(due).getTime();
-      const overdueDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-      let displayStatus = 'Pending';
-      if (isAdvance) displayStatus = 'Advance';
-      else if (b.balanceAmount <= 0) displayStatus = 'Paid';
-      else if (b.settledAmount > 0) displayStatus = 'Partially Paid';
+  // Include any orphan BillReference records whose partyLedger wasn't in targetParties
+  for(const b of bills) {
+    if (matchedBillIds.has(b._id.toString())) continue;
+    const isAdvance = b.settledAmount > b.totalAmount || b.status === 'Advance' || (b.advanceAmount > 0);
+    const advAmt = isAdvance ? round2(Math.max(b.advanceAmount || 0, b.settledAmount - b.totalAmount)) : 0;
+    const due = b.dueDate || b.billDate;
+    const diffTime = now.getTime() - new Date(due).getTime();
+    const overdueDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+    let displayStatus = 'Pending';
+    if (isAdvance) displayStatus = 'Advance';
+    else if (b.balanceAmount <= 0) displayStatus = 'Paid';
+    else if (b.settledAmount > 0) displayStatus = 'Partially Paid';
 
-      allRecords.push({
-        _id: b._id,
-        partyName: b.partyName,
-        partyLedgerId: b.partyLedgerId,
-        billNo: b.billNo,
-        voucherNumber: b.voucherNumber || '',
-        billDate: b.billDate,
-        dueDate: b.dueDate,
-        voucherType: b.voucherType,
-        totalAmount: round2(b.totalAmount),
-        settledAmount: round2(b.settledAmount),
-        balanceAmount: round2(b.balanceAmount),
-        advanceAmount: advAmt,
-        overdueDays,
-        status: displayStatus,
-        isAdvance
-      });
-    }
+    allRecords.push({
+      _id: b._id,
+      partyName: b.partyName,
+      partyLedgerId: b.partyLedgerId,
+      billNo: b.billNo,
+      voucherNumber: b.voucherNumber || '',
+      billDate: b.billDate,
+      dueDate: b.dueDate,
+      voucherType: b.voucherType,
+      totalAmount: round2(b.totalAmount),
+      settledAmount: round2(b.settledAmount),
+      balanceAmount: round2(b.balanceAmount),
+      advanceAmount: advAmt,
+      overdueDays,
+      status: displayStatus,
+      isAdvance
+    });
+  }
 
     // Sort allRecords newest first for Bill-wise display
     allRecords.sort((a, b) => new Date(b.billDate || 0) - new Date(a.billDate || 0));
 
-    // 4. Consolidate into 1 Single Entry per Party (Supplier / Customer)
-    const partyMap = new Map();
+// 4. Consolidate into 1 Single Entry per Party (Supplier / Customer)
+const partyMap = new Map();
 
-    for (const r of allRecords) {
-      const cleanName = (r.partyName || '').trim().replace(/\s+/g, ' ');
-      const pKey = cleanName.toLowerCase();
-      if (!pKey) continue;
+for (const r of allRecords) {
+  const cleanName = (r.partyName || '').trim().replace(/\s+/g, ' ');
+  const pKey = cleanName.toLowerCase();
+  if (!pKey) continue;
 
-      if (!partyMap.has(pKey)) {
-        partyMap.set(pKey, {
-          _id: r.partyLedgerId ? r.partyLedgerId.toString() : pKey,
-          partyLedgerId: r.partyLedgerId,
-          partyName: cleanName,
-          bills: [],
-          billNos: [],
-          totalAmount: 0,
-          settledAmount: 0,
-          latestBillDate: r.billDate,
-          earliestDueDate: r.dueDate,
-          maxOverdueDays: 0
-        });
-      }
-
-      const pGroup = partyMap.get(pKey);
-      pGroup.bills.push(r);
-      if (r.billNo && !pGroup.billNos.includes(r.billNo)) {
-        pGroup.billNos.push(r.billNo);
-      }
-      pGroup.totalAmount = Math.round((pGroup.totalAmount + (r.totalAmount || 0)) * 100) / 100;
-      pGroup.settledAmount = Math.round((pGroup.settledAmount + (r.settledAmount || 0)) * 100) / 100;
-
-      if (r.billDate && (!pGroup.latestBillDate || new Date(r.billDate) > new Date(pGroup.latestBillDate))) {
-        pGroup.latestBillDate = r.billDate;
-      }
-      if (r.dueDate && (!pGroup.earliestDueDate || new Date(r.dueDate) < new Date(pGroup.earliestDueDate))) {
-        pGroup.earliestDueDate = r.dueDate;
-      }
-      if (r.overdueDays > pGroup.maxOverdueDays) {
-        pGroup.maxOverdueDays = r.overdueDays;
-      }
-    }
-
-    const partyRecords = Array.from(partyMap.values()).map(p => {
-      let pStatus = 'Pending';
-      let pBalance = 0;
-      let pAdvance = 0;
-      let isAdv = false;
-
-      if (p.settledAmount > p.totalAmount) {
-        pAdvance = Math.round((p.settledAmount - p.totalAmount) * 100) / 100;
-        pBalance = 0;
-        pStatus = 'Advance';
-        isAdv = true;
-      } else if (p.settledAmount === p.totalAmount && p.totalAmount > 0) {
-        pBalance = 0;
-        pAdvance = 0;
-        pStatus = 'Paid';
-      } else if (p.settledAmount > 0 && p.settledAmount < p.totalAmount) {
-        pBalance = Math.round((p.totalAmount - p.settledAmount) * 100) / 100;
-        pAdvance = 0;
-        pStatus = 'Partially Paid';
-      } else if (p.totalAmount === 0 && p.settledAmount > 0) {
-        pAdvance = p.settledAmount;
-        pBalance = 0;
-        pStatus = 'Advance';
-        isAdv = true;
-      } else {
-        pBalance = p.totalAmount;
-        pAdvance = 0;
-        pStatus = 'Pending';
-      }
-
-      const billDisplay = p.billNos.length > 0
-        ? p.billNos.join(', ')
-        : (partyType === 'Supplier' ? 'ADVANCE-PAYMENT' : 'ADVANCE-RECEIPT');
-
-      return {
-        _id: p._id,
-        partyLedgerId: p.partyLedgerId,
-        partyName: p.partyName,
-        billNo: billDisplay,
-        billsCount: p.bills.length,
-        billDate: p.latestBillDate,
-        dueDate: p.earliestDueDate,
-        totalAmount: p.totalAmount,
-        settledAmount: p.settledAmount,
-        balanceAmount: pBalance,
-        advanceAmount: pAdvance,
-        overdueDays: p.maxOverdueDays,
-        status: pStatus,
-        isAdvance: isAdv,
-        bills: p.bills
-      };
+  if (!partyMap.has(pKey)) {
+    partyMap.set(pKey, {
+      _id: r.partyLedgerId ? r.partyLedgerId.toString() : pKey,
+      partyLedgerId: r.partyLedgerId,
+      partyName: cleanName,
+      bills: [],
+      billNos: [],
+      totalAmount: 0,
+      settledAmount: 0,
+      latestBillDate: r.billDate,
+      earliestDueDate: r.dueDate,
+      maxOverdueDays: 0
     });
+  }
 
-    // 5. Apply statusFilter if specified
-    const filterFn = (r) => {
-      if (!statusFilter || statusFilter === 'All') return true;
-      if (statusFilter === 'Pending') return r.status === 'Pending' || r.status === 'Partially Paid';
-      if (statusFilter === 'Paid') return r.status === 'Paid';
-      if (statusFilter === 'Advance') return r.status === 'Advance';
-      return true;
-    };
+  const pGroup = partyMap.get(pKey);
+  pGroup.bills.push(r);
+  if (r.billNo && !pGroup.billNos.includes(r.billNo)) {
+    pGroup.billNos.push(r.billNo);
+  }
+  pGroup.totalAmount = Math.round((pGroup.totalAmount + (r.totalAmount || 0)) * 100) / 100;
+  pGroup.settledAmount = Math.round((pGroup.settledAmount + (r.settledAmount || 0)) * 100) / 100;
 
-    const filteredPartyRecords = partyRecords.filter(filterFn);
-    const filteredBillRecords = allRecords.filter(filterFn);
+  if (r.billDate && (!pGroup.latestBillDate || new Date(r.billDate) > new Date(pGroup.latestBillDate))) {
+    pGroup.latestBillDate = r.billDate;
+  }
+  if (r.dueDate && (!pGroup.earliestDueDate || new Date(r.dueDate) < new Date(pGroup.earliestDueDate))) {
+    pGroup.earliestDueDate = r.dueDate;
+  }
+  if (r.overdueDays > pGroup.maxOverdueDays) {
+    pGroup.maxOverdueDays = r.overdueDays;
+  }
+}
 
-    const totalPartyInvoiced = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.totalAmount, 0) * 100) / 100;
-    const totalPartySettled = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.settledAmount, 0) * 100) / 100;
-    const totalPartyPending = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.balanceAmount, 0) * 100) / 100;
-    const totalPartyAdvance = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.advanceAmount, 0) * 100) / 100;
+const partyRecords = Array.from(partyMap.values()).map(p => {
+  let pStatus = 'Pending';
+  let pBalance = 0;
+  let pAdvance = 0;
+  let isAdv = false;
 
-    return {
-      partyType,
-      count: filteredPartyRecords.length,
-      totalInvoicedAmount: totalPartyInvoiced,
-      totalSettledAmount: totalPartySettled,
-      totalPendingAmount: totalPartyPending,
-      totalAdvanceAmount: totalPartyAdvance,
-      counts: {
-        all: partyRecords.length,
-        pending: partyRecords.filter(r => r.status === 'Pending' || r.status === 'Partially Paid').length,
-        paid: partyRecords.filter(r => r.status === 'Paid').length,
-        advance: partyRecords.filter(r => r.status === 'Advance').length
-      },
-      records: filteredPartyRecords,
-      partyRecords: filteredPartyRecords,
-      billRecords: filteredBillRecords,
-      detailedBills: allRecords
-    };
+  if (p.settledAmount > p.totalAmount) {
+    pAdvance = Math.round((p.settledAmount - p.totalAmount) * 100) / 100;
+    pBalance = 0;
+    pStatus = 'Advance';
+    isAdv = true;
+  } else if (p.settledAmount === p.totalAmount && p.totalAmount > 0) {
+    pBalance = 0;
+    pAdvance = 0;
+    pStatus = 'Paid';
+  } else if (p.settledAmount > 0 && p.settledAmount < p.totalAmount) {
+    pBalance = Math.round((p.totalAmount - p.settledAmount) * 100) / 100;
+    pAdvance = 0;
+    pStatus = 'Partially Paid';
+  } else if (p.totalAmount === 0 && p.settledAmount > 0) {
+    pAdvance = p.settledAmount;
+    pBalance = 0;
+    pStatus = 'Advance';
+    isAdv = true;
+  } else {
+    pBalance = p.totalAmount;
+    pAdvance = 0;
+    pStatus = 'Pending';
+  }
+
+  const billDisplay = p.billNos.length > 0
+    ? p.billNos.join(', ')
+    : (partyType === 'Supplier' ? 'ADVANCE-PAYMENT' : 'ADVANCE-RECEIPT');
+
+  return {
+    _id: p._id,
+    partyLedgerId: p.partyLedgerId,
+    partyName: p.partyName,
+    billNo: billDisplay,
+    billsCount: p.bills.length,
+    billDate: p.latestBillDate,
+    dueDate: p.earliestDueDate,
+    totalAmount: p.totalAmount,
+    settledAmount: p.settledAmount,
+    balanceAmount: pBalance,
+    advanceAmount: pAdvance,
+    overdueDays: p.maxOverdueDays,
+    status: pStatus,
+    isAdvance: isAdv,
+    bills: p.bills
+  };
+});
+
+// 5. Apply statusFilter if specified
+const filterFn = (r) => {
+  if (!statusFilter || statusFilter === 'All') return true;
+  if (statusFilter === 'Pending') return r.status === 'Pending' || r.status === 'Partially Paid';
+  if (statusFilter === 'Paid') return r.status === 'Paid';
+  if (statusFilter === 'Advance') return r.status === 'Advance';
+  return true;
+};
+
+const filteredPartyRecords = partyRecords.filter(filterFn);
+const filteredBillRecords = allRecords.filter(filterFn);
+
+const totalPartyInvoiced = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.totalAmount, 0) * 100) / 100;
+const totalPartySettled = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.settledAmount, 0) * 100) / 100;
+const totalPartyPending = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.balanceAmount, 0) * 100) / 100;
+const totalPartyAdvance = Math.round(filteredPartyRecords.reduce((sum, p) => sum + p.advanceAmount, 0) * 100) / 100;
+
+return {
+  partyType,
+  count: filteredPartyRecords.length,
+  totalInvoicedAmount: totalPartyInvoiced,
+  totalSettledAmount: totalPartySettled,
+  totalPendingAmount: totalPartyPending,
+  totalAdvanceAmount: totalPartyAdvance,
+  counts: {
+    all: partyRecords.length,
+    pending: partyRecords.filter(r => r.status === 'Pending' || r.status === 'Partially Paid').length,
+    paid: partyRecords.filter(r => r.status === 'Paid').length,
+    advance: partyRecords.filter(r => r.status === 'Advance').length
+  },
+  records: filteredPartyRecords,
+  partyRecords: filteredPartyRecords,
+  billRecords: filteredBillRecords,
+  detailedBills: allRecords
+};
   }
 
   /**
    * Trial Balance
    */
   static async getTrialBalance(asOfDate) {
-    const dateLimit = asOfDate ? new Date(asOfDate) : new Date();
-    dateLimit.setHours(23, 59, 59, 999);
+  const dateLimit = asOfDate ? new Date(asOfDate) : new Date();
+  dateLimit.setHours(23, 59, 59, 999);
 
-    const [ledgers, vouchers] = await Promise.all([
-      Ledger.find().populate('group').sort({ groupName: 1, name: 1 }).lean(),
-      getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
-    ]);
+  const [ledgers, vouchers] = await Promise.all([
+    Ledger.find().populate('group').sort({ groupName: 1, name: 1 }).lean(),
+    getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
+  ]);
 
-    // Aggregate Debit & Credit per ledger in O(vouchers * entries)
-    const txMap = new Map();
-    for (const v of vouchers) {
-      for (const e of v.entries || []) {
-        const id = getLedgerId(e.ledger);
-        if (!id) continue;
-        let agg = txMap.get(id);
-        if (!agg) {
-          agg = { dr: 0, cr: 0 };
-          txMap.set(id, agg);
-        }
-        if (e.entryType === 'Debit') agg.dr += e.amount;
-        else agg.cr += e.amount;
+  // Aggregate Debit & Credit per ledger in O(vouchers * entries)
+  const txMap = new Map();
+  for (const v of vouchers) {
+    for (const e of v.entries || []) {
+      const id = getLedgerId(e.ledger);
+      if (!id) continue;
+      let agg = txMap.get(id);
+      if (!agg) {
+        agg = { dr: 0, cr: 0 };
+        txMap.set(id, agg);
       }
+      if (e.entryType === 'Debit') agg.dr += e.amount;
+      else agg.cr += e.amount;
     }
-
-    let grandTotalDebit = 0;
-    let grandTotalCredit = 0;
-    const ledgerRows = [];
-
-    for (const l of ledgers) {
-      const tx = txMap.get(l._id.toString()) || { dr: 0, cr: 0 };
-      const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
-      const net = opening + tx.dr - tx.cr;
-
-      const closingAmt = Math.round(Math.abs(net) * 100) / 100;
-      const closingType = net >= 0 ? 'Debit' : 'Credit';
-
-      const debitCol = closingType === 'Debit' ? closingAmt : 0;
-      const creditCol = closingType === 'Credit' ? closingAmt : 0;
-
-      grandTotalDebit += debitCol;
-      grandTotalCredit += creditCol;
-
-      ledgerRows.push({
-        ledgerId: l._id,
-        ledgerName: l.name,
-        groupName: l.groupName,
-        nature: l.group?.nature || 'Assets',
-        openingBalance: l.openingBalance,
-        openingType: l.openingBalanceType,
-        transactionsDebit: Math.round(tx.dr * 100) / 100,
-        transactionsCredit: Math.round(tx.cr * 100) / 100,
-        closingDebit: debitCol,
-        closingCredit: creditCol
-      });
-    }
-
-    return {
-      asOfDate: dateLimit,
-      grandTotalDebit: Math.round(grandTotalDebit * 100) / 100,
-      grandTotalCredit: Math.round(grandTotalCredit * 100) / 100,
-      difference: Math.round(Math.abs(grandTotalDebit - grandTotalCredit) * 100) / 100,
-      records: ledgerRows
-    };
   }
+
+  let grandTotalDebit = 0;
+  let grandTotalCredit = 0;
+  const ledgerRows = [];
+
+  for (const l of ledgers) {
+    const tx = txMap.get(l._id.toString()) || { dr: 0, cr: 0 };
+    const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
+    const net = opening + tx.dr - tx.cr;
+
+    const closingAmt = Math.round(Math.abs(net) * 100) / 100;
+    const closingType = net >= 0 ? 'Debit' : 'Credit';
+
+    const debitCol = closingType === 'Debit' ? closingAmt : 0;
+    const creditCol = closingType === 'Credit' ? closingAmt : 0;
+
+    grandTotalDebit += debitCol;
+    grandTotalCredit += creditCol;
+
+    ledgerRows.push({
+      ledgerId: l._id,
+      ledgerName: l.name,
+      groupName: l.groupName,
+      nature: l.group?.nature || 'Assets',
+      openingBalance: l.openingBalance,
+      openingType: l.openingBalanceType,
+      transactionsDebit: Math.round(tx.dr * 100) / 100,
+      transactionsCredit: Math.round(tx.cr * 100) / 100,
+      closingDebit: debitCol,
+      closingCredit: creditCol
+    });
+  }
+
+  return {
+    asOfDate: dateLimit,
+    grandTotalDebit: Math.round(grandTotalDebit * 100) / 100,
+    grandTotalCredit: Math.round(grandTotalCredit * 100) / 100,
+    difference: Math.round(Math.abs(grandTotalDebit - grandTotalCredit) * 100) / 100,
+    records: ledgerRows
+  };
+}
 
   /**
    * Profit & Loss Statement
    */
   static async getProfitLoss(startDate, endDate) {
-    const { start, end } = this.parseDateRange(startDate, endDate);
-    const [vouchers, ledgers] = await Promise.all([
-      getAllVouchers({ date: { $gte: start, $lte: end }, status: 'Posted' }, { date: 1 }, { populate: false }),
-      Ledger.find().populate('group').lean()
-    ]);
+  const { start, end } = this.parseDateRange(startDate, endDate);
+  const [vouchers, ledgers] = await Promise.all([
+    getAllVouchers({ date: { $gte: start, $lte: end }, status: 'Posted' }, { date: 1 }, { populate: false }),
+    Ledger.find().populate('group').lean()
+  ]);
 
-    let totalSales = 0;
-    let totalPurchases = 0;
-    let directIncome = 0;
-    let directExpense = 0;
-    let indirectIncome = 0;
-    let indirectExpense = 0;
+  let totalSales = 0;
+  let totalPurchases = 0;
+  let directIncome = 0;
+  let directExpense = 0;
+  let indirectIncome = 0;
+  let indirectExpense = 0;
 
-    const salesDetails = [];
-    const purchaseDetails = [];
-    const directIncomeDetails = [];
-    const directExpenseDetails = [];
-    const indirectIncomeDetails = [];
-    const indirectExpenseDetails = [];
+  const salesDetails = [];
+  const purchaseDetails = [];
+  const directIncomeDetails = [];
+  const directExpenseDetails = [];
+  const indirectIncomeDetails = [];
+  const indirectExpenseDetails = [];
 
-    // Helper map
-    const ledgerMap = {};
-    ledgers.forEach(l => {
-      ledgerMap[l._id.toString()] = {
-        name: l.name,
-        groupName: l.groupName,
-        nature: l.group?.nature,
-        netDebit: 0,
-        netCredit: 0
-      };
-    });
+  // Helper map
+  const ledgerMap = {};
+  ledgers.forEach(l => {
+    ledgerMap[l._id.toString()] = {
+      name: l.name,
+      groupName: l.groupName,
+      nature: l.group?.nature,
+      netDebit: 0,
+      netCredit: 0
+    };
+  });
 
-    for (const v of vouchers) {
-      for (const e of v.entries) {
-        const id = getLedgerId(e.ledger);
-        if (ledgerMap[id]) {
-          if (e.entryType === 'Debit') {
-            ledgerMap[id].netDebit += e.amount;
-          } else {
-            ledgerMap[id].netCredit += e.amount;
-          }
+  for (const v of vouchers) {
+    for (const e of v.entries) {
+      const id = getLedgerId(e.ledger);
+      if (ledgerMap[id]) {
+        if (e.entryType === 'Debit') {
+          ledgerMap[id].netDebit += e.amount;
+        } else {
+          ledgerMap[id].netCredit += e.amount;
         }
       }
     }
-
-    for (const id in ledgerMap) {
-      const item = ledgerMap[id];
-      const g = (item.groupName || '').toLowerCase();
-      const n = (item.nature || '').toLowerCase();
-
-      // Income natural credit balance
-      const netIncome = Math.round((item.netCredit - item.netDebit) * 100) / 100;
-      // Expense natural debit balance
-      const netExpense = Math.round((item.netDebit - item.netCredit) * 100) / 100;
-
-      if (g.includes('sales account') || g.includes('sales')) {
-        totalSales += netIncome;
-        salesDetails.push({ name: item.name, amount: netIncome });
-      } else if (g.includes('purchase account') || g.includes('purchase')) {
-        totalPurchases += netExpense;
-        purchaseDetails.push({ name: item.name, amount: netExpense });
-      } else if (g.includes('direct income') || (n === 'income' && g.includes('direct'))) {
-        directIncome += netIncome;
-        directIncomeDetails.push({ name: item.name, amount: netIncome });
-      } else if (g.includes('direct expense') || (n === 'expenses' && g.includes('direct'))) {
-        directExpense += netExpense;
-        directExpenseDetails.push({ name: item.name, amount: netExpense });
-      } else if (g.includes('indirect income') || n === 'income') {
-        indirectIncome += netIncome;
-        indirectIncomeDetails.push({ name: item.name, amount: netIncome });
-      } else if (g.includes('indirect expense') || n === 'expenses') {
-        indirectExpense += netExpense;
-        indirectExpenseDetails.push({ name: item.name, amount: netExpense });
-      }
-    }
-
-    // Trading Account: Gross Profit = (Sales + Direct Incomes) - (Purchases + Direct Expenses)
-    const totalTradingIncome = totalSales + directIncome;
-    const totalTradingExpense = totalPurchases + directExpense;
-    const grossProfit = Math.round((totalTradingIncome - totalTradingExpense) * 100) / 100;
-
-    // Profit & Loss Account: Net Profit = Gross Profit + Indirect Income - Indirect Expense
-    const totalPLIncome = grossProfit + indirectIncome;
-    const netProfit = Math.round((totalPLIncome - indirectExpense) * 100) / 100;
-
-    return {
-      startDate: start,
-      endDate: end,
-      sales: { total: Math.round(totalSales * 100) / 100, items: salesDetails },
-      purchases: { total: Math.round(totalPurchases * 100) / 100, items: purchaseDetails },
-      directIncome: { total: Math.round(directIncome * 100) / 100, items: directIncomeDetails },
-      directExpense: { total: Math.round(directExpense * 100) / 100, items: directExpenseDetails },
-      grossProfit,
-      indirectIncome: { total: Math.round(indirectIncome * 100) / 100, items: indirectIncomeDetails },
-      indirectExpense: { total: Math.round(indirectExpense * 100) / 100, items: indirectExpenseDetails },
-      netProfit
-    };
   }
+
+  for (const id in ledgerMap) {
+    const item = ledgerMap[id];
+    const g = (item.groupName || '').toLowerCase();
+    const n = (item.nature || '').toLowerCase();
+
+    // Income natural credit balance
+    const netIncome = Math.round((item.netCredit - item.netDebit) * 100) / 100;
+    // Expense natural debit balance
+    const netExpense = Math.round((item.netDebit - item.netCredit) * 100) / 100;
+
+    if (g.includes('sales account') || g.includes('sales')) {
+      totalSales += netIncome;
+      salesDetails.push({ name: item.name, amount: netIncome });
+    } else if (g.includes('purchase account') || g.includes('purchase')) {
+      totalPurchases += netExpense;
+      purchaseDetails.push({ name: item.name, amount: netExpense });
+    } else if (g.includes('direct income') || (n === 'income' && g.includes('direct'))) {
+      directIncome += netIncome;
+      directIncomeDetails.push({ name: item.name, amount: netIncome });
+    } else if (g.includes('direct expense') || (n === 'expenses' && g.includes('direct'))) {
+      directExpense += netExpense;
+      directExpenseDetails.push({ name: item.name, amount: netExpense });
+    } else if (g.includes('indirect income') || n === 'income') {
+      indirectIncome += netIncome;
+      indirectIncomeDetails.push({ name: item.name, amount: netIncome });
+    } else if (g.includes('indirect expense') || n === 'expenses') {
+      indirectExpense += netExpense;
+      indirectExpenseDetails.push({ name: item.name, amount: netExpense });
+    }
+  }
+
+  // Trading Account: Gross Profit = (Sales + Direct Incomes) - (Purchases + Direct Expenses)
+  const totalTradingIncome = totalSales + directIncome;
+  const totalTradingExpense = totalPurchases + directExpense;
+  const grossProfit = Math.round((totalTradingIncome - totalTradingExpense) * 100) / 100;
+
+  // Profit & Loss Account: Net Profit = Gross Profit + Indirect Income - Indirect Expense
+  const totalPLIncome = grossProfit + indirectIncome;
+  const netProfit = Math.round((totalPLIncome - indirectExpense) * 100) / 100;
+
+  return {
+    startDate: start,
+    endDate: end,
+    sales: { total: Math.round(totalSales * 100) / 100, items: salesDetails },
+    purchases: { total: Math.round(totalPurchases * 100) / 100, items: purchaseDetails },
+    directIncome: { total: Math.round(directIncome * 100) / 100, items: directIncomeDetails },
+    directExpense: { total: Math.round(directExpense * 100) / 100, items: directExpenseDetails },
+    grossProfit,
+    indirectIncome: { total: Math.round(indirectIncome * 100) / 100, items: indirectIncomeDetails },
+    indirectExpense: { total: Math.round(indirectExpense * 100) / 100, items: indirectExpenseDetails },
+    netProfit
+  };
+}
 
   /**
    * Balance Sheet
    */
   static async getBalanceSheet(asOfDate, startDate = null, endDate = null) {
-    const endInput = endDate || asOfDate;
-    const startInput = startDate || null;
-    const { start, end } = this.parseDateRange(startInput, endInput);
+  const endInput = endDate || asOfDate;
+  const startInput = startDate || null;
+  const { start, end } = this.parseDateRange(startInput, endInput);
 
-    const pl = await this.getProfitLoss(startInput ? start : null, end);
-    const netProfit = pl.netProfit;
+  const pl = await this.getProfitLoss(startInput ? start : null, end);
+  const netProfit = pl.netProfit;
 
-    const dateLimit = end ? new Date(end) : (asOfDate ? new Date(asOfDate) : new Date());
-    dateLimit.setHours(23, 59, 59, 999);
+  const dateLimit = end ? new Date(end) : (asOfDate ? new Date(asOfDate) : new Date());
+  dateLimit.setHours(23, 59, 59, 999);
 
-    const [ledgers, vouchers] = await Promise.all([
-      Ledger.find().populate('group').lean(),
-      getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
-    ]);
+  const [ledgers, vouchers] = await Promise.all([
+    Ledger.find().populate('group').lean(),
+    getAllVouchers({ date: { $lte: dateLimit }, status: 'Posted' }, { date: 1 }, { populate: false })
+  ]);
 
-    const txNetMap = new Map();
-    for (const v of vouchers) {
-      for (const e of v.entries || []) {
-        const id = getLedgerId(e.ledger);
-        if (!id) continue;
-        const delta = e.entryType === 'Debit' ? e.amount : -e.amount;
-        txNetMap.set(id, (txNetMap.get(id) || 0) + delta);
-      }
+  const txNetMap = new Map();
+  for (const v of vouchers) {
+    for (const e of v.entries || []) {
+      const id = getLedgerId(e.ledger);
+      if (!id) continue;
+      const delta = e.entryType === 'Debit' ? e.amount : -e.amount;
+      txNetMap.set(id, (txNetMap.get(id) || 0) + delta);
     }
-
-    const liabilities = [];
-    const assets = [];
-    let totalLiabilities = 0;
-    let totalAssets = 0;
-
-    for (const l of ledgers) {
-      const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
-      const net = opening + (txNetMap.get(l._id.toString()) || 0);
-
-      const nature = l.group?.nature;
-      const amt = Math.round(Math.abs(net) * 100) / 100;
-
-      if (nature === 'Liabilities') {
-        // Natural Credit
-        const val = net <= 0 ? amt : -amt;
-        totalLiabilities += val;
-        liabilities.push({ name: l.name, group: l.groupName, amount: val });
-      } else if (nature === 'Assets') {
-        // Natural Debit
-        const val = net >= 0 ? amt : -amt;
-        totalAssets += val;
-        assets.push({ name: l.name, group: l.groupName, amount: val });
-      }
-    }
-
-    // Include Net Profit in Capital/Liabilities
-    totalLiabilities += netProfit;
-
-    return {
-      asOfDate: dateLimit,
-      startDate: start,
-      endDate: end,
-      netProfit,
-      liabilities: {
-        total: Math.round(totalLiabilities * 100) / 100,
-        items: liabilities
-      },
-      assets: {
-        total: Math.round(totalAssets * 100) / 100,
-        items: assets
-      },
-      difference: Math.round(Math.abs(totalAssets - totalLiabilities) * 100) / 100
-    };
   }
+
+  const liabilities = [];
+  const assets = [];
+  let totalLiabilities = 0;
+  let totalAssets = 0;
+
+  for (const l of ledgers) {
+    const opening = l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
+    const net = opening + (txNetMap.get(l._id.toString()) || 0);
+
+    const nature = l.group?.nature;
+    const amt = Math.round(Math.abs(net) * 100) / 100;
+
+    if (nature === 'Liabilities') {
+      // Natural Credit
+      const val = net <= 0 ? amt : -amt;
+      totalLiabilities += val;
+      liabilities.push({ name: l.name, group: l.groupName, amount: val });
+    } else if (nature === 'Assets') {
+      // Natural Debit
+      const val = net >= 0 ? amt : -amt;
+      totalAssets += val;
+      assets.push({ name: l.name, group: l.groupName, amount: val });
+    }
+  }
+
+  // Include Net Profit in Capital/Liabilities
+  totalLiabilities += netProfit;
+
+  return {
+    asOfDate: dateLimit,
+    startDate: start,
+    endDate: end,
+    netProfit,
+    liabilities: {
+      total: Math.round(totalLiabilities * 100) / 100,
+      items: liabilities
+    },
+    assets: {
+      total: Math.round(totalAssets * 100) / 100,
+      items: assets
+    },
+    difference: Math.round(Math.abs(totalAssets - totalLiabilities) * 100) / 100
+  };
+}
 
   /**
    * Cash Book & Bank Book
    */
   static async getCashOrBankBook(bookType, startDate, endDate) {
-    const { start, end } = this.parseDateRange(startDate, endDate);
-    const ledgerQuery = bookType === 'Cash'
-      ? { $or: [{ groupName: 'Cash-in-Hand' }, { ledgerType: 'Cash' }] }
-      : { $or: [{ groupName: 'Bank Accounts' }, { groupName: 'Bank OD A/c' }, { ledgerType: 'Bank' }] };
-    const ledgers = await Ledger.find(ledgerQuery).lean();
-    const ledgerIds = ledgers.map(l => l._id.toString());
-    const ledgerObjectIds = ledgers.map(l => l._id);
-    const matchLedgers = [...ledgerObjectIds, ...ledgerIds];
+  const { start, end } = this.parseDateRange(startDate, endDate);
+  const ledgerQuery = bookType === 'Cash'
+    ? { $or: [{ groupName: 'Cash-in-Hand' }, { ledgerType: 'Cash' }] }
+    : { $or: [{ groupName: 'Bank Accounts' }, { groupName: 'Bank OD A/c' }, { ledgerType: 'Bank' }] };
+  const ledgers = await Ledger.find(ledgerQuery).lean();
+  const ledgerIds = ledgers.map(l => l._id.toString());
+  const ledgerObjectIds = ledgers.map(l => l._id);
+  const matchLedgers = [...ledgerObjectIds, ...ledgerIds];
 
-    if (ledgerIds.length === 0) {
-      return {
-        bookType,
-        startDate: start,
-        endDate: end,
-        openingBalance: 0,
-        totalReceipts: 0,
-        totalPayments: 0,
-        closingBalance: 0,
-        records: []
-      };
-    }
-
-    let runningBalance = 0;
-    ledgers.forEach(l => {
-      runningBalance += l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
-    });
-
-    // Fetch prior and period vouchers in parallel without heavy populate
-    const [priorVouchers, periodVouchers] = await Promise.all([
-      getAllVouchers({
-        $or: [
-          { 'entries.ledger': { $in: matchLedgers } },
-          { bankCashLedger: { $in: matchLedgers } }
-        ],
-        date: { $lt: start },
-        status: 'Posted'
-      }, { date: 1 }, { populate: false }),
-      getAllVouchers({
-        $or: [
-          { 'entries.ledger': { $in: matchLedgers } },
-          { bankCashLedger: { $in: matchLedgers } }
-        ],
-        date: { $gte: start, $lte: end },
-        status: 'Posted'
-      }, { date: 1, voucherNumber: 1 }, { populate: false })
-    ]);
-
-    for (const v of priorVouchers) {
-      for (const e of v.entries) {
-        if (ledgerIds.includes(getLedgerId(e.ledger))) {
-          runningBalance += e.entryType === 'Debit' ? e.amount : -e.amount;
-        }
-      }
-    }
-
-    const openingBalance = Math.round(runningBalance * 100) / 100;
-
-    let totalReceipts = 0; // Dr
-    let totalPayments = 0; // Cr
-    const records = [];
-
-    for (const v of periodVouchers) {
-      for (const e of v.entries) {
-        if (ledgerIds.includes(getLedgerId(e.ledger))) {
-          if (e.entryType === 'Debit') {
-            totalReceipts += e.amount;
-            runningBalance += e.amount;
-          } else {
-            totalPayments += e.amount;
-            runningBalance -= e.amount;
-          }
-
-          records.push({
-            date: v.date,
-            voucherId: v._id,
-            voucherType: v.voucherType,
-            voucherNumber: v.voucherNumber,
-            accountName: e.ledgerName,
-            oppositeParty: v.partyName || v.narration || 'General Entry',
-            receipts: e.entryType === 'Debit' ? e.amount : 0,
-            payments: e.entryType === 'Credit' ? e.amount : 0,
-            runningBalance: Math.round(Math.abs(runningBalance) * 100) / 100,
-            balanceType: runningBalance >= 0 ? 'Debit' : 'Credit',
-            narration: v.narration
-          });
-        }
-      }
-    }
-
+  if (ledgerIds.length === 0) {
     return {
       bookType,
       startDate: start,
       endDate: end,
-      openingBalance,
-      openingBalanceType: openingBalance >= 0 ? 'Debit' : 'Credit',
-      totalReceipts: Math.round(totalReceipts * 100) / 100,
-      totalPayments: Math.round(totalPayments * 100) / 100,
-      closingBalance: Math.round(Math.abs(runningBalance) * 100) / 100,
-      closingBalanceType: runningBalance >= 0 ? 'Debit' : 'Credit',
-      records
+      openingBalance: 0,
+      totalReceipts: 0,
+      totalPayments: 0,
+      closingBalance: 0,
+      records: []
     };
   }
+
+  let runningBalance = 0;
+  ledgers.forEach(l => {
+    runningBalance += l.openingBalanceType === 'Debit' ? l.openingBalance : -l.openingBalance;
+  });
+
+  // Fetch prior and period vouchers in parallel without heavy populate
+  const [priorVouchers, periodVouchers] = await Promise.all([
+    getAllVouchers({
+      $or: [
+        { 'entries.ledger': { $in: matchLedgers } },
+        { bankCashLedger: { $in: matchLedgers } }
+      ],
+      date: { $lt: start },
+      status: 'Posted'
+    }, { date: 1 }, { populate: false }),
+    getAllVouchers({
+      $or: [
+        { 'entries.ledger': { $in: matchLedgers } },
+        { bankCashLedger: { $in: matchLedgers } }
+      ],
+      date: { $gte: start, $lte: end },
+      status: 'Posted'
+    }, { date: 1, voucherNumber: 1 }, { populate: false })
+  ]);
+
+  for (const v of priorVouchers) {
+    for (const e of v.entries) {
+      if (ledgerIds.includes(getLedgerId(e.ledger))) {
+        runningBalance += e.entryType === 'Debit' ? e.amount : -e.amount;
+      }
+    }
+  }
+
+  const openingBalance = Math.round(runningBalance * 100) / 100;
+
+  let totalReceipts = 0; // Dr
+  let totalPayments = 0; // Cr
+  const records = [];
+
+  for (const v of periodVouchers) {
+    for (const e of v.entries) {
+      if (ledgerIds.includes(getLedgerId(e.ledger))) {
+        if (e.entryType === 'Debit') {
+          totalReceipts += e.amount;
+          runningBalance += e.amount;
+        } else {
+          totalPayments += e.amount;
+          runningBalance -= e.amount;
+        }
+
+        records.push({
+          date: v.date,
+          voucherId: v._id,
+          voucherType: v.voucherType,
+          voucherNumber: v.voucherNumber,
+          accountName: e.ledgerName,
+          oppositeParty: v.partyName || v.narration || 'General Entry',
+          receipts: e.entryType === 'Debit' ? e.amount : 0,
+          payments: e.entryType === 'Credit' ? e.amount : 0,
+          runningBalance: Math.round(Math.abs(runningBalance) * 100) / 100,
+          balanceType: runningBalance >= 0 ? 'Debit' : 'Credit',
+          narration: v.narration
+        });
+      }
+    }
+  }
+
+  return {
+    bookType,
+    startDate: start,
+    endDate: end,
+    openingBalance,
+    openingBalanceType: openingBalance >= 0 ? 'Debit' : 'Credit',
+    totalReceipts: Math.round(totalReceipts * 100) / 100,
+    totalPayments: Math.round(totalPayments * 100) / 100,
+    closingBalance: Math.round(Math.abs(runningBalance) * 100) / 100,
+    closingBalanceType: runningBalance >= 0 ? 'Debit' : 'Credit',
+    records
+  };
+}
 
   /**
    * Dashboard Summary API (DB aggregations + top 10 per collection for fast live loading)
    */
   static async getDashboardSummary() {
-    const [
-      purchaseAgg,
-      salesAgg,
-      paymentAgg,
-      receiptAgg,
-      summaryLedgers,
-      allRecent
-    ] = await Promise.all([
-      PurchaseVoucher.aggregate([
-        { $match: { status: 'Posted' } },
-        { $group: { _id: null, total: { $sum: '$totalCredit' } } }
-      ]),
-      SalesVoucher.aggregate([
-        { $match: { status: 'Posted' } },
-        { $group: { _id: null, total: { $sum: '$totalDebit' } } }
-      ]),
-      PaymentVoucher.aggregate([
-        { $match: { status: 'Posted' } },
-        { $group: { _id: null, total: { $sum: '$totalDebit' } } }
-      ]),
-      ReceiptVoucher.aggregate([
-        { $match: { status: 'Posted' } },
-        { $group: { _id: null, total: { $sum: '$totalCredit' } } }
-      ]),
-      Ledger.find({
-        $or: [
-          { groupName: { $in: ['Sundry Debtors', 'Sundry Creditors', 'Cash-in-Hand', 'Bank Accounts', 'Bank OD A/c'] } },
-          { ledgerType: { $in: ['Customer', 'Supplier', 'Cash', 'Bank'] } }
-        ]
-      }).select('groupName ledgerType currentBalance balanceType').lean(),
-      getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1, _id: -1 }, { limitPerModel: 10, populate: false })
-    ]);
+  const [
+    purchaseAgg,
+    salesAgg,
+    paymentAgg,
+    receiptAgg,
+    summaryLedgers,
+    allRecent
+  ] = await Promise.all([
+    PurchaseVoucher.aggregate([
+      { $match: { status: 'Posted' } },
+      { $group: { _id: null, total: { $sum: '$totalCredit' } } }
+    ]),
+    SalesVoucher.aggregate([
+      { $match: { status: 'Posted' } },
+      { $group: { _id: null, total: { $sum: '$totalDebit' } } }
+    ]),
+    PaymentVoucher.aggregate([
+      { $match: { status: 'Posted' } },
+      { $group: { _id: null, total: { $sum: '$totalDebit' } } }
+    ]),
+    ReceiptVoucher.aggregate([
+      { $match: { status: 'Posted' } },
+      { $group: { _id: null, total: { $sum: '$totalCredit' } } }
+    ]),
+    Ledger.find({
+      $or: [
+        { groupName: { $in: ['Sundry Debtors', 'Sundry Creditors', 'Cash-in-Hand', 'Bank Accounts', 'Bank OD A/c'] } },
+        { ledgerType: { $in: ['Customer', 'Supplier', 'Cash', 'Bank'] } }
+      ]
+    }).select('groupName ledgerType currentBalance balanceType').lean(),
+    getAllVouchers({ status: 'Posted' }, { date: -1, createdAt: -1, _id: -1 }, { limitPerModel: 10, populate: false })
+  ]);
 
-    const totalPurchase = purchaseAgg[0]?.total || 0;
-    const totalSales = salesAgg[0]?.total || 0;
-    const totalPayment = paymentAgg[0]?.total || 0;
-    const totalReceipt = receiptAgg[0]?.total || 0;
+  const totalPurchase = purchaseAgg[0]?.total || 0;
+  const totalSales = salesAgg[0]?.total || 0;
+  const totalPayment = paymentAgg[0]?.total || 0;
+  const totalReceipt = receiptAgg[0]?.total || 0;
 
-    let customerOutstanding = 0;
-    let supplierOutstanding = 0;
-    let cashBalance = 0;
-    let bankBalance = 0;
+  let customerOutstanding = 0;
+  let supplierOutstanding = 0;
+  let cashBalance = 0;
+  let bankBalance = 0;
 
-    for (const l of summaryLedgers) {
-      const bal = Number(l.currentBalance) || 0;
-      const isDr = l.balanceType === 'Debit';
-      const isCr = l.balanceType === 'Credit';
+  for (const l of summaryLedgers) {
+    const bal = Number(l.currentBalance) || 0;
+    const isDr = l.balanceType === 'Debit';
+    const isCr = l.balanceType === 'Credit';
 
-      if (l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer') {
-        if (isDr) customerOutstanding += bal;
-      } else if (l.groupName === 'Sundry Creditors' || l.ledgerType === 'Supplier') {
-        if (isCr) supplierOutstanding += bal;
-      } else if (l.groupName === 'Cash-in-Hand' || l.ledgerType === 'Cash') {
-        cashBalance += isDr ? bal : -bal;
-      } else if (l.groupName === 'Bank Accounts' || l.groupName === 'Bank OD A/c' || l.ledgerType === 'Bank') {
-        bankBalance += isDr ? bal : -bal;
-      }
+    if (l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer') {
+      if (isDr) customerOutstanding += bal;
+    } else if (l.groupName === 'Sundry Creditors' || l.ledgerType === 'Supplier') {
+      if (isCr) supplierOutstanding += bal;
+    } else if (l.groupName === 'Cash-in-Hand' || l.ledgerType === 'Cash') {
+      cashBalance += isDr ? bal : -bal;
+    } else if (l.groupName === 'Bank Accounts' || l.groupName === 'Bank OD A/c' || l.ledgerType === 'Bank') {
+      bankBalance += isDr ? bal : -bal;
     }
-
-    const recentTransactions = allRecent.slice(0, 10);
-
-    return {
-      totalSales: Math.round(totalSales * 100) / 100,
-      totalPurchase: Math.round(totalPurchase * 100) / 100,
-      totalPayment: Math.round(totalPayment * 100) / 100,
-      totalReceipt: Math.round(totalReceipt * 100) / 100,
-      customerOutstanding: Math.round(customerOutstanding * 100) / 100,
-      supplierOutstanding: Math.round(supplierOutstanding * 100) / 100,
-      cashBalance: Math.round(cashBalance * 100) / 100,
-      bankBalance: Math.round(bankBalance * 100) / 100,
-      recentTransactions
-    };
   }
+
+  const recentTransactions = allRecent.slice(0, 10);
+
+  return {
+    totalSales: Math.round(totalSales * 100) / 100,
+    totalPurchase: Math.round(totalPurchase * 100) / 100,
+    totalPayment: Math.round(totalPayment * 100) / 100,
+    totalReceipt: Math.round(totalReceipt * 100) / 100,
+    customerOutstanding: Math.round(customerOutstanding * 100) / 100,
+    supplierOutstanding: Math.round(supplierOutstanding * 100) / 100,
+    cashBalance: Math.round(cashBalance * 100) / 100,
+    bankBalance: Math.round(bankBalance * 100) / 100,
+    recentTransactions
+  };
+}
 }

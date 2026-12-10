@@ -66,6 +66,7 @@ export const createLedger = async (req, res, next) => {
       groupName,
       openingBalance = 0,
       openingBalanceType = 'Debit',
+      openingBalanceDate,
       address,
       mobileNumber,
       email,
@@ -106,6 +107,7 @@ export const createLedger = async (req, res, next) => {
       ledgerType: autoLedgerType,
       openingBalance: Number(openingBalance) || 0,
       openingBalanceType: openingBalanceType || 'Debit',
+      openingBalanceDate: openingBalanceDate ? new Date(openingBalanceDate) : new Date(),
       currentBalance: Number(openingBalance) || 0,
       balanceType: openingBalanceType || 'Debit',
       address,
@@ -148,11 +150,18 @@ export const updateLedger = async (req, res, next) => {
     const oldOpBal = Number(ledger.openingBalance) || 0;
     const oldOpType = ledger.openingBalanceType || 'Debit';
 
-    Object.assign(ledger, req.body, {
+    const updateFields = {
+      ...req.body,
       groupName: resolvedGroupName,
       group: group ? group._id : ledger.group,
       ledgerType: autoLedgerType
-    });
+    };
+    if (req.body.openingBalanceDate !== undefined) {
+      updateFields.openingBalanceDate = req.body.openingBalanceDate
+        ? new Date(req.body.openingBalanceDate)
+        : ledger.openingBalanceDate || ledger.createdAt || new Date();
+    }
+    Object.assign(ledger, updateFields);
 
     // Check if transactions exist
     const hasTransactions = await hasLedgerTransactions(ledger._id);

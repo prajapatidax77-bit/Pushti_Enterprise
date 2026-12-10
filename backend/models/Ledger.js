@@ -4,16 +4,17 @@ const ledgerSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, unique: true },
   group: { type: mongoose.Schema.Types.ObjectId, ref: 'AccountGroup' },
   groupName: { type: String, required: true },
-  ledgerType: { 
-    type: String, 
+  ledgerType: {
+    type: String,
     enum: ['Customer', 'Supplier', 'Cash', 'Bank', 'Expense', 'Income', 'Duties & Taxes', 'Capital', 'Other'],
     default: 'Other'
   },
   openingBalance: { type: Number, default: 0 },
   openingBalanceType: { type: String, enum: ['Debit', 'Credit'], default: 'Debit' },
+  openingBalanceDate: { type: Date, default: Date.now },
   currentBalance: { type: Number, default: 0 },
   balanceType: { type: String, enum: ['Debit', 'Credit'], default: 'Debit' },
-  
+
   // Party / Details
   address: { type: String, default: '' },
   mobileNumber: { type: String, default: '' },

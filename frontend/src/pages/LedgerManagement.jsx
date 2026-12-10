@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { formatCurrency, getBalanceBadge } from '../utils/formatters';
+import { formatCurrency, formatDate, formatInputDate, getBalanceBadge } from '../utils/formatters';
 import { exportToExcel } from '../utils/exportUtils';
 import {
   BookOpen,
@@ -89,6 +89,7 @@ const LedgerManagement = () => {
     groupName: 'Sundry Debtors',
     openingBalance: 0,
     openingBalanceType: 'Debit',
+    openingBalanceDate: formatInputDate(new Date()),
     address: '',
     mobileNumber: '',
     email: '',
@@ -135,6 +136,7 @@ const LedgerManagement = () => {
       groupName: l.groupName,
       openingBalance: l.openingBalance,
       openingBalanceType: l.openingBalanceType,
+      openingBalanceDate: formatInputDate(l.openingBalanceDate || l.createdAt),
       address: l.address || '',
       mobileNumber: l.mobileNumber || '',
       email: l.email || '',
@@ -195,6 +197,7 @@ const LedgerManagement = () => {
       'Account Group': l.groupName,
       'Nature': l.group?.nature || 'General',
       'Opening Balance': `${l.openingBalance} ${l.openingBalanceType}`,
+      'Opening Date': formatDate(l.openingBalanceDate || l.createdAt),
       'Current Balance': `${l.currentBalance} ${l.balanceType}`,
       'GSTIN': l.gstin || '',
       'Mobile': l.mobileNumber || '',
@@ -332,7 +335,14 @@ const LedgerManagement = () => {
                         </span>
                       </td>
                       <td className="text-right font-mono">
-                        {formatCurrency(l.openingBalance)} <span className="text-[10px] text-gray-500">{l.openingBalanceType}</span>
+                        <div>
+                          {formatCurrency(l.openingBalance)} <span className="text-[10px] text-gray-500">{l.openingBalanceType}</span>
+                        </div>
+                        {(l.openingBalanceDate || l.createdAt) && (
+                          <div className="text-[10px] text-gray-400">
+                            {formatDate(l.openingBalanceDate || l.createdAt)}
+                          </div>
+                        )}
                       </td>
                       <td className="text-right font-mono font-bold">
                         <span className={`px-2 py-0.5 rounded text-xs border ${badge.color}`}>
@@ -514,47 +524,59 @@ const LedgerManagement = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
-                    <input
-                      type="number"
-                      value={formData.openingBalance}
-                      onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
-                      className="w-full border border-gray-300 rounded px-3 py-1.5 focus:border-[#1976D2] focus:outline-none"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                      <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
+                      <input
+                        type="number"
+                        value={formData.openingBalance}
+                        onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
+                        className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
+                      <SearchableSelect
+                        size="sm"
+                        searchable={false}
+                        value={formData.openingBalanceType}
+                        onChange={(val) => setFormData({ ...formData, openingBalanceType: val })}
+                        menuMinWidth={160}
+                        className="h-9 !py-0"
+                        options={[
+                          { value: 'Debit', label: 'Debit (Dr)', badge: 'Dr', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
+                          { value: 'Credit', label: 'Credit (Cr)', badge: 'Cr', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                        ]}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-gray-700 mb-1">Date</label>
+                      <input
+                        type="date"
+                        value={formData.openingBalanceDate || ''}
+                        onChange={(e) => setFormData({ ...formData, openingBalanceDate: e.target.value })}
+                        className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none cursor-pointer"
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
-                    <SearchableSelect
-                      searchable={false}
-                      value={formData.openingBalanceType}
-                      onChange={(val) => setFormData({ ...formData, openingBalanceType: val })}
-                      menuMinWidth={160}
-                      options={[
-                        { value: 'Debit', label: 'Debit (Dr)', badge: 'Dr', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
-                        { value: 'Credit', label: 'Credit (Cr)', badge: 'Cr', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
-                      ]}
-                    />
+                  <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
+                      className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
+                    >
+                      Save Ledger
+                    </button>
                   </div>
-                </div>
-
-                <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
-                  <button
-                    type="button"
-                    onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                    className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
-                  >
-                    Save Ledger
-                  </button>
-                </div>
               </form>
             </div>
           </div>
