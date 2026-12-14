@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { exportToExcel, exportToPDF } from '../../utils/exportUtils';
-import { PartyBillNoCell, PartyBillsModal } from '../../components/common/PartyBillsModal';
+import { PartyBillNoCell, PartyBillDateCell, PartyBillsModal } from '../../components/common/PartyBillsModal';
 import {
   AlertCircle,
   CheckCircle2,
@@ -72,30 +72,36 @@ const SupplierOutstandingReport = () => {
   });
 
   const handleExportExcel = () => {
-    const rows = filteredRecords.map(r => ({
-      'Supplier Name': r.partyName,
-      'Bill / Inv No': r.billNo,
-      'Bill Date': formatDate(r.billDate),
-      'Total Amount (₹)': r.totalAmount,
-      'Paid Amount (₹)': r.settledAmount,
-      'Balance Due (₹)': r.balanceAmount,
-      'Advance Amount (₹)': r.advanceAmount || 0,
-      'Status': r.status
-    }));
+    const rows = filteredRecords.map(r => {
+      const hasPartyBills = viewMode === 'party' && Array.isArray(r.bills) && r.bills.length > 0;
+      return {
+        'Supplier Name': r.partyName,
+        'Bill / Inv No': hasPartyBills ? r.bills.map(sub => sub.billNo).join(', ') : r.billNo,
+        'Bill Date': hasPartyBills ? r.bills.map(sub => formatDate(sub.billDate)).join(', ') : formatDate(r.billDate),
+        'Total Amount (₹)': r.totalAmount,
+        'Paid Amount (₹)': r.settledAmount,
+        'Balance Due (₹)': r.balanceAmount,
+        'Advance Amount (₹)': r.advanceAmount || 0,
+        'Status': r.status
+      };
+    });
     exportToExcel(rows, 'Supplier_Outstanding_Payables');
   };
 
   const handleExportPDF = () => {
     const columns = ['Supplier Name', 'Bill / Inv No', 'Date', 'Billed Amt (₹)', 'Paid (₹)', 'Balance Due (₹)', 'Status'];
-    const rows = filteredRecords.map(r => [
-      r.partyName,
-      r.billNo,
-      formatDate(r.billDate),
-      formatCurrency(r.totalAmount),
-      formatCurrency(r.settledAmount),
-      r.status === 'Advance' ? `Adv: ${formatCurrency(r.advanceAmount)}` : formatCurrency(r.balanceAmount),
-      r.status
-    ]);
+    const rows = filteredRecords.map(r => {
+      const hasPartyBills = viewMode === 'party' && Array.isArray(r.bills) && r.bills.length > 0;
+      return [
+        r.partyName,
+        hasPartyBills ? r.bills.map(sub => sub.billNo).join('\n') : r.billNo,
+        hasPartyBills ? r.bills.map(sub => formatDate(sub.billDate)).join('\n') : formatDate(r.billDate),
+        formatCurrency(r.totalAmount),
+        formatCurrency(r.settledAmount),
+        r.status === 'Advance' ? `Adv: ${formatCurrency(r.advanceAmount)}` : formatCurrency(r.balanceAmount),
+        r.status
+      ];
+    });
     exportToPDF({
       title: 'Supplier Outstanding Report (Accounts Payable Status)',
       columns,
@@ -281,7 +287,7 @@ const SupplierOutstandingReport = () => {
               <tr>
                 <th className="w-10">#</th>
                 <th className="w-[250px]">Supplier / Vendor Name</th>
-                <th className="min-w-[170px] w-48">Supplier Inv / Bill No</th>
+                <th className="min-w-[195px] w-52">Supplier Inv / Bill No</th>
                 <th className="w-[150px] ">Date</th>
                 <th className="w-[150px] text-right">Bill Total (₹)</th>
                 <th className="w-[150px] text-right">Paid (₹)</th>
@@ -353,72 +359,74 @@ const SupplierOutstandingReport = () => {
                             )} */}
                           </div>
                         </td>
-                          <td>
-                            <PartyBillNoCell
-                              billNo={b.billNo}
-                              viewMode={viewMode}
-                              textClass="text-rose-900"
-                              buttonClass="bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
-                              onViewAll={() => setSelectedPartyBills(b)}
-                            />
-                          </td>
-                          <td className="font-mono text-center text-gray-700">{formatDate(b.billDate)}</td>
+                        <td>
+                          <PartyBillNoCell
+                            record={b}
+                            viewMode={viewMode}
+                            textClass="text-rose-900"
+                            buttonClass="bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
+                            onViewAll={() => setSelectedPartyBills(b)}
+                          />
+                        </td>
+                        <td className="text-center">
+                          <PartyBillDateCell record={b} viewMode={viewMode} />
+                        </td>
 
-                          {/* Total Amount */}
-                          <td className="text-right font-mono font-semibold text-gray-900">
-                            {formatCurrency(b.totalAmount)}
-                          </td>
+                        {/* Total Amount */}
+                        <td className="text-right font-mono font-semibold text-gray-900">
+                          {formatCurrency(b.totalAmount)}
+                        </td>
 
-                          {/* Paid Amount */}
-                          <td className="text-right font-mono font-semibold text-emerald-700">
-                            {formatCurrency(b.settledAmount)}
-                          </td>
+                        {/* Paid Amount */}
+                        <td className="text-right font-mono font-semibold text-emerald-700">
+                          {formatCurrency(b.settledAmount)}
+                        </td>
 
-                          {/* Balance Due */}
-                          <td className="text-right font-mono font-bold">
-                            {isAdvance ? (
-                              <span className="text-purple-800 bg-purple-100 px-2 py-0.5 rounded text-xs font-mono font-bold border border-purple-200">
-                                {formatCurrency(b.advanceAmount || (b.settledAmount > b.totalAmount ? b.settledAmount - b.totalAmount : 0))}
-                              </span>
-                            ) : isPaid ? (
-                              <span className="text-emerald-700 flex items-center justify-end space-x-1">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 inline mr-1" />
-                                <span>{formatCurrency(0)}</span>
-                              </span>
-                            ) : (
-                              <span className="text-orange-900 text-sm">
-                                {formatCurrency(b.balanceAmount)}
-                              </span>
-                            )}
-                          </td>
+                        {/* Balance Due */}
+                        <td className="text-right font-mono font-bold">
+                          {isAdvance ? (
+                            <span className="text-purple-800 bg-purple-100 px-2 py-0.5 rounded text-xs font-mono font-bold border border-purple-200">
+                              {formatCurrency(b.advanceAmount || (b.settledAmount > b.totalAmount ? b.settledAmount - b.totalAmount : 0))}
+                            </span>
+                          ) : isPaid ? (
+                            <span className="text-emerald-700 flex items-center justify-end space-x-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 inline mr-1" />
+                              <span>{formatCurrency(0)}</span>
+                            </span>
+                          ) : (
+                            <span className="text-orange-900 text-sm">
+                              {formatCurrency(b.balanceAmount)}
+                            </span>
+                          )}
+                        </td>
 
-                          {/* Status Badge */}
-                          <td className="text-center">
-                            {isPaid && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
-                                PAID
-                              </span>
-                            )}
-                            {isPending && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-300">
-                                <Clock className="w-3 h-3 mr-1 text-orange-600" />
-                                PENDING
-                              </span>
-                            )}
-                            {isPartial && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
-                                <AlertCircle className="w-3 h-3 mr-1 text-sky-600" />
-                                PARTIAL
-                              </span>
-                            )}
-                            {isAdvance && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
-                                <Sparkles className="w-3 h-3 mr-1 text-purple-600" />
-                                ADVANCE
-                              </span>
-                            )}
-                          </td>
+                        {/* Status Badge */}
+                        <td className="text-center">
+                          {isPaid && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
+                              PAID
+                            </span>
+                          )}
+                          {isPending && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-300">
+                              <Clock className="w-3 h-3 mr-1 text-orange-600" />
+                              PENDING
+                            </span>
+                          )}
+                          {isPartial && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                              <AlertCircle className="w-3 h-3 mr-1 text-sky-600" />
+                              PARTIAL
+                            </span>
+                          )}
+                          {isAdvance && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                              <Sparkles className="w-3 h-3 mr-1 text-purple-600" />
+                              ADVANCE
+                            </span>
+                          )}
+                        </td>
                       </tr>
 
                       {/* Expandable Sub-table for Party's Individual Bills */}

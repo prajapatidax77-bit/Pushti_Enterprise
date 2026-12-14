@@ -3,43 +3,110 @@ import { Eye, X, FileText } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
 /**
- * Renders up to 3 bill numbers in party-wise mode and a View button when more exist.
+ * Resolves the visible (max 3 in party-wise mode) bill rows and their dates.
+ */
+export const getPartyBillDisplayData = (record, viewMode) => {
+  if (viewMode === 'party' && Array.isArray(record?.bills) && record.bills.length > 0) {
+    return {
+      rows: record.bills.slice(0, 3).map((sub) => ({
+        billNo: sub.billNo,
+        billDate: sub.billDate,
+        isOpening: Boolean(
+          sub.isOpening || sub.billNo === 'OPENING-BAL' || sub.billNo === 'OPENING-ADV'
+        )
+      })),
+      totalCount: record.bills.length,
+      hasMore: record.bills.length > 3
+    };
+  }
+
+  const parts =
+    viewMode === 'party'
+      ? String(record?.billNo || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [record?.billNo].filter(Boolean);
+
+  return {
+    rows: parts.slice(0, 3).map((num) => ({
+      billNo: num,
+      billDate: record?.billDate,
+      isOpening: num === 'OPENING-BAL' || num === 'OPENING-ADV'
+    })),
+    totalCount: parts.length,
+    hasMore: parts.length > 3
+  };
+};
+
+/**
+ * Renders up to 3 bill numbers in party-wise mode (one per line) and a View button when more exist.
  */
 export const PartyBillNoCell = ({
+  record,
   billNo,
   viewMode,
   textClass = 'text-blue-900',
   buttonClass = 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100',
   onViewAll
 }) => {
-  const billList =
-    viewMode === 'party'
-      ? String(billNo || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [billNo].filter(Boolean);
+  const source = record || { billNo };
+  const { rows, totalCount, hasMore } = getPartyBillDisplayData(source, viewMode);
 
-  if (viewMode === 'party' && billList.length > 3) {
-    return (
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`font-mono font-bold text-xs ${textClass}`}>
-          {billList.slice(0, 3).join(', ')}
-        </span>
-        <button
-          type="button"
-          onClick={onViewAll}
-          title={`View all ${billList.length} bill numbers`}
-          className={`no-print print:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold transition-colors cursor-pointer ${buttonClass}`}
-        >
-          <Eye className="w-3 h-3" />
-          <span>View ({billList.length})</span>
-        </button>
-      </div>
-    );
+  if (rows.length === 0) {
+    return <span className={`font-mono font-bold text-xs ${textClass}`}>-</span>;
   }
 
-  return <span className={`font-mono font-bold text-xs ${textClass}`}>{billNo}</span>;
+  return (
+    <div className="space-y-1">
+      {rows.map((row, idx) => (
+        <div key={`${row.billNo}-${idx}`} className="h-5 flex items-center gap-1.5 whitespace-nowrap">
+          <span
+            className={`font-mono font-bold text-xs ${
+              row.isOpening ? 'text-amber-800' : textClass
+            }`}
+          >
+            {row.billNo}
+          </span>
+          {viewMode === 'party' && hasMore && idx === rows.length - 1 && (
+            <button
+              type="button"
+              onClick={onViewAll}
+              title={`View all ${totalCount} bill numbers`}
+              className={`no-print print:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold transition-colors cursor-pointer ${buttonClass}`}
+            >
+              <Eye className="w-3 h-3" />
+              <span>View ({totalCount})</span>
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Renders the matching date(s) aligned row-by-row with PartyBillNoCell.
+ */
+export const PartyBillDateCell = ({ record, viewMode }) => {
+  const { rows } = getPartyBillDisplayData(record, viewMode);
+
+  if (rows.length === 0) {
+    return <span className="font-mono text-xs text-gray-700">-</span>;
+  }
+
+  return (
+    <div className="space-y-1">
+      {rows.map((row, idx) => (
+        <div
+          key={`${row.billNo}-date-${idx}`}
+          className="h-5 flex items-center justify-center whitespace-nowrap font-mono text-xs text-gray-700"
+        >
+          {formatDate(row.billDate)}
+        </div>
+      ))}
+    </div>
+  );
 };
 
 /**
