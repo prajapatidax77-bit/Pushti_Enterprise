@@ -149,3 +149,17 @@ export const getBankBook = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getLedgerWiseReport = async (req, res, next) => {
+  try {
+    const { startDate, endDate, ledgerId, groupName, includeZero } = req.query;
+    const data = await ReportService.getLedgerWiseReport(startDate, endDate, {
+      ledgerId: ledgerId || '',
+      groupName: groupName || '',
+      includeZero: includeZero === 'true'
+    });
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};

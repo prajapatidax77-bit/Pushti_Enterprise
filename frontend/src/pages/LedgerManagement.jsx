@@ -352,7 +352,7 @@ const LedgerManagement = () => {
                       <td>
                         <div className="flex items-center justify-center space-x-1.5">
                           <button
-                            onClick={() => navigate(`/reports/customer-ledger?ledgerId=${l._id}`)}
+                            onClick={() => navigate(`/reports/ledger-wise?ledgerId=${l._id}`)}
                             className="p-1 text-purple-700 hover:bg-purple-50 rounded"
                             title="View Statement of Account"
                           >
@@ -524,59 +524,59 @@ const LedgerManagement = () => {
                   </div>
                 )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                    <div>
-                      <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
-                      <input
-                        type="number"
-                        value={formData.openingBalance}
-                        onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
-                        className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
-                      <SearchableSelect
-                        size="sm"
-                        searchable={false}
-                        value={formData.openingBalanceType}
-                        onChange={(val) => setFormData({ ...formData, openingBalanceType: val })}
-                        menuMinWidth={160}
-                        className="h-9 !py-0"
-                        options={[
-                          { value: 'Debit', label: 'Debit (Dr)', badge: 'Dr', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
-                          { value: 'Credit', label: 'Credit (Cr)', badge: 'Cr', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
-                        ]}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-gray-700 mb-1">Date</label>
-                      <input
-                        type="date"
-                        value={formData.openingBalanceDate || ''}
-                        onChange={(e) => setFormData({ ...formData, openingBalanceDate: e.target.value })}
-                        className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none cursor-pointer"
-                      />
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">Opening Balance (₹)</label>
+                    <input
+                      type="number"
+                      value={formData.openingBalance}
+                      onChange={(e) => setFormData({ ...formData, openingBalance: Number(e.target.value) })}
+                      className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none"
+                    />
                   </div>
 
-                  <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
-                    <button
-                      type="button"
-                      onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                      className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
-                    >
-                      Save Ledger
-                    </button>
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">Opening Type</label>
+                    <SearchableSelect
+                      size="sm"
+                      searchable={false}
+                      value={formData.openingBalanceType}
+                      onChange={(val) => setFormData({ ...formData, openingBalanceType: val })}
+                      menuMinWidth={160}
+                      className="h-9 !py-0"
+                      options={[
+                        { value: 'Debit', label: 'Debit (Dr)', badge: 'Dr', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
+                        { value: 'Credit', label: 'Credit (Cr)', badge: 'Cr', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                      ]}
+                    />
                   </div>
+
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">Date</label>
+                    <input
+                      type="date"
+                      value={formData.openingBalanceDate || ''}
+                      onChange={(e) => setFormData({ ...formData, openingBalanceDate: e.target.value })}
+                      className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs font-medium text-gray-800 focus:border-[#1976D2] focus:outline-none cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
+                  <button
+                    type="button"
+                    onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
+                    className="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-1.5 rounded bg-[#1976D2] hover:bg-[#0D47A1] text-white font-semibold shadow-sm"
+                  >
+                    Save Ledger
+                  </button>
+                </div>
               </form>
             </div>
           </div>

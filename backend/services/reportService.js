@@ -1060,4 +1060,168 @@ export class ReportService {
       recentTransactions
     };
   }
+
+  /**
+   * Ledger-wise All Entries Report (Single Ledger or All Ledgers grouped)
+   */
+  static async getLedgerWiseReport(startDate, endDate, { ledgerId = '', groupName = '', includeZero = false } = {}) {
+    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const { start, end } = this.parseDateRange(startDate, endDate);
+
+    const hasSpecificLedger = Boolean(ledgerId && ledgerId !== 'all');
+    const ledgerQuery = {};
+    if (hasSpecificLedger) {
+      ledgerQuery._id = ledgerId;
+    } else if (groupName && groupName !== 'All') {
+      ledgerQuery.groupName = groupName;
+    }
+
+    const priorQuery = { date: { $lt: start }, status: 'Posted' };
+    const periodQuery = { date: { $gte: start, $lte: end }, status: 'Posted' };
+
+    if (hasSpecificLedger) {
+      priorQuery['entries.ledger'] = ledgerId;
+      periodQuery.$or = [
+        { 'entries.ledger': ledgerId },
+        { partyLedger: ledgerId },
+        { bankCashLedger: ledgerId }
+      ];
+    }
+
+    const [targetLedgers, priorVouchers, periodVouchers] = await Promise.all([
+      Ledger.find(ledgerQuery).sort({ groupName: 1, name: 1 }).lean(),
+      getAllVouchers(priorQuery, { date: 1 }, { populate: false }),
+      getAllVouchers(periodQuery, { date: 1, voucherNumber: 1 }, { populate: false })
+    ]);
+
+    const ledgerIdSet = new Set(targetLedgers.map((l) => l._id.toString()));
+    const priorNetMap = new Map();
+    const periodEntriesMap = new Map();
+
+    for (const v of priorVouchers) {
+      for (const e of v.entries || []) {
+        const lid = getLedgerId(e.ledger);
+        if (!lid || !ledgerIdSet.has(lid)) continue;
+        const delta = e.entryType === 'Debit' ? (Number(e.amount) || 0) : -(Number(e.amount) || 0);
+        priorNetMap.set(lid, (priorNetMap.get(lid) || 0) + delta);
+      }
+    }
+
+    for (const v of periodVouchers) {
+      const vEntries = v.entries || [];
+      for (const e of vEntries) {
+        const lid = getLedgerId(e.ledger);
+        if (!lid || !ledgerIdSet.has(lid)) continue;
+
+        let list = periodEntriesMap.get(lid);
+        if (!list) {
+          list = [];
+          periodEntriesMap.set(lid, list);
+        }
+
+        const otherLedgers = vEntries
+          .filter((other) => getLedgerId(other.ledger) !== lid && other.ledgerName)
+          .map((other) => other.ledgerName);
+        const oppositeSummary = otherLedgers.length > 0
+          ? `${e.entryType === 'Debit' ? 'To' : 'By'} ${otherLedgers.join(', ')}`
+          : '';
+
+        list.push({
+          date: v.date,
+          voucherId: v._id,
+          voucherType: v.voucherType,
+          voucherNumber: v.voucherNumber,
+          particulars: e.particulars || oppositeSummary || v.partyName || v.narration || (e.entryType === 'Debit' ? 'To Account' : 'By Account'),
+          narration: v.narration || '',
+          entryType: e.entryType,
+          amount: Number(e.amount) || 0
+        });
+      }
+    }
+
+    const ledgerSections = [];
+    let grandTotalDebit = 0;
+    let grandTotalCredit = 0;
+    let totalEntries = 0;
+
+    for (const l of targetLedgers) {
+      const lid = l._id.toString();
+      const masterOp = Number(l.openingBalance) || 0;
+      const masterOpSigned = l.openingBalanceType === 'Credit' ? -masterOp : masterOp;
+      let runningBalance = masterOpSigned + (priorNetMap.get(lid) || 0);
+
+      const openingBalance = round2(Math.abs(runningBalance));
+      const openingBalanceType = runningBalance >= 0 ? 'Debit' : 'Credit';
+
+      const rawEntries = periodEntriesMap.get(lid) || [];
+      let totalDebit = 0;
+      let totalCredit = 0;
+      const records = [];
+
+      for (const item of rawEntries) {
+        const isDr = item.entryType === 'Debit';
+        const debit = isDr ? round2(item.amount) : 0;
+        const credit = !isDr ? round2(item.amount) : 0;
+        totalDebit += debit;
+        totalCredit += credit;
+        runningBalance += isDr ? item.amount : -item.amount;
+
+        records.push({
+          date: item.date,
+          voucherId: item.voucherId,
+          voucherType: item.voucherType,
+          voucherNumber: item.voucherNumber,
+          particulars: item.particulars,
+          narration: item.narration,
+          debit,
+          credit,
+          balance: round2(Math.abs(runningBalance)),
+          balanceType: runningBalance >= 0 ? 'Debit' : 'Credit'
+        });
+      }
+
+      const closingBalance = round2(Math.abs(runningBalance));
+      const closingBalanceType = runningBalance >= 0 ? 'Debit' : 'Credit';
+
+      const hasActivity = records.length > 0 || openingBalance > 0 || closingBalance > 0;
+      if (!hasSpecificLedger && !includeZero && !hasActivity) {
+        continue;
+      }
+
+      const ledgerTotalDebit = round2(totalDebit);
+      const ledgerTotalCredit = round2(totalCredit);
+      grandTotalDebit += ledgerTotalDebit;
+      grandTotalCredit += ledgerTotalCredit;
+      totalEntries += records.length;
+
+      ledgerSections.push({
+        ledger: {
+          _id: l._id,
+          name: l.name,
+          groupName: l.groupName,
+          ledgerType: l.ledgerType,
+          gstin: l.gstin || '',
+          mobileNumber: l.mobileNumber || '',
+          address: l.address || ''
+        },
+        openingBalance,
+        openingBalanceType,
+        totalDebit: ledgerTotalDebit,
+        totalCredit: ledgerTotalCredit,
+        closingBalance,
+        closingBalanceType,
+        records
+      });
+    }
+
+    return {
+      startDate: start,
+      endDate: end,
+      ledgerCount: ledgerSections.length,
+      totalEntries,
+      grandTotalDebit: round2(grandTotalDebit),
+      grandTotalCredit: round2(grandTotalCredit),
+      ledgers: ledgerSections
+    };
+  }
 }

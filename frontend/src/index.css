@@ -3,6 +3,16 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
     background-color: #F5F5F5;
     color: #222222;
@@ -44,21 +54,40 @@
 
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.7);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 0.15s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
+  background: rgba(100, 116, 139, 0.9);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Smooth momentum & scroll containment for scrollable panes */
+.smooth-scroll-pane {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Skip off-screen layout/paint for long card-based reports on screen */
+@media screen {
+  .ledger-card-perf {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+  }
 }
 
 /* Accounting Table styling */
@@ -132,13 +161,17 @@
   html,
   body,
   #root,
+  #root > div,
+  #root > div > div,
   .min-h-screen,
   main,
+  main > div,
   .flex-1,
   .overflow-y-auto,
   .overflow-x-auto,
   .overflow-hidden,
   [class*="h-[calc(100vh"] {
+    display: block !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -222,5 +255,183 @@
     font-weight: 800 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  /* Ledger-wise dedicated print document styling */
+  .ledger-print-root {
+    display: block !important;
+    width: 100% !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif !important;
+    color: #111827 !important;
+  }
+
+  .ledger-print-root * {
+    font-weight: 500 !important;
+    color: #111827 !important;
+  }
+
+  .ledger-print-page {
+    display: block !important;
+    width: 100% !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  .ledger-print-page + .ledger-print-page {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .ledger-print-company-header {
+    text-align: center !important;
+    border-bottom: 1.5px solid #0A3D62 !important;
+    padding-bottom: 6px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .ledger-print-company-name {
+    font-size: 14pt !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.6px !important;
+    color: #0A3D62 !important;
+  }
+
+  .ledger-print-company-meta {
+    font-size: 8pt !important;
+    font-weight: 500 !important;
+    color: #334155 !important;
+    margin-top: 1px !important;
+  }
+
+  .ledger-print-title-strip {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    border-top: 1px solid #cbd5e1 !important;
+    margin-top: 6px !important;
+    padding-top: 4px !important;
+    font-size: 8.5pt !important;
+  }
+
+  .ledger-print-title-strip span {
+    font-weight: 700 !important;
+    color: #0A3D62 !important;
+  }
+
+  .ledger-print-info-box {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    background-color: #F1F5F9 !important;
+    border: 1px solid #94A3B8 !important;
+    border-left: 3.5px solid #0A3D62 !important;
+    padding: 7px 10px !important;
+    margin-bottom: 9px !important;
+    font-size: 8.5pt !important;
+  }
+
+  .ledger-print-ledger-name {
+    font-size: 11.5pt !important;
+    font-weight: 800 !important;
+    color: #0A3D62 !important;
+    margin-bottom: 2px !important;
+  }
+
+  .ledger-print-info-sub,
+  .ledger-print-info-sub span,
+  .ledger-print-info-right div {
+    font-size: 8.5pt !important;
+    color: #334155 !important;
+  }
+
+  .ledger-print-info-box strong {
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+
+  .ledger-print-info-right {
+    text-align: right !important;
+  }
+
+  .ledger-print-closing-highlight {
+    margin-top: 2px !important;
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    color: #0A3D62 !important;
+  }
+
+  .ledger-print-closing-highlight span {
+    font-weight: 800 !important;
+    color: #0A3D62 !important;
+  }
+
+  table.ledger-print-doc-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 8.2pt !important;
+    line-height: 1.3 !important;
+  }
+
+  table.ledger-print-doc-table th {
+    background-color: #0A3D62 !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    font-size: 8pt !important;
+    text-transform: uppercase !important;
+    border: 1px solid #0A3D62 !important;
+    padding: 5px 5px !important;
+  }
+
+  table.ledger-print-doc-table td {
+    border: 1px solid #CBD5E1 !important;
+    padding: 4px 5px !important;
+    background-color: #FFFFFF !important;
+    color: #111827 !important;
+    font-weight: 500 !important;
+    vertical-align: top !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+
+  table.ledger-print-doc-table td.num {
+    text-align: right !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+    font-size: 7.8pt !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+  }
+
+  table.ledger-print-doc-table td.strong,
+  table.ledger-print-doc-table td.strong div {
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+
+  table.ledger-print-doc-table td.particulars-cell .narration-sub {
+    font-size: 7.4pt !important;
+    font-style: italic !important;
+    color: #475569 !important;
+    margin-top: 1px !important;
+  }
+
+  table.ledger-print-doc-table tr.ledger-print-opening-row td {
+    background-color: #F8FAFC !important;
+    font-weight: 600 !important;
+  }
+
+  table.ledger-print-doc-table tfoot {
+    display: table-row-group !important;
+  }
+
+  table.ledger-print-doc-table tr.ledger-print-total-row td {
+    background-color: #E8EEF5 !important;
+    border-top: 1.5px solid #0A3D62 !important;
+    border-bottom: 1.5px solid #0A3D62 !important;
+    font-weight: 800 !important;
+    color: #0A3D62 !important;
+    padding: 5px 5px !important;
   }
 }

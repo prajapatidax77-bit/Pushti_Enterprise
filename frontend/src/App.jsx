@@ -34,6 +34,7 @@ const ReceiptRegisterReport = lazy(() => import('./pages/reports/ReceiptRegister
 const JournalRegisterReport = lazy(() => import('./pages/reports/JournalRegisterReport'));
 const CustomerLedgerReport = lazy(() => import('./pages/reports/CustomerLedgerReport'));
 const SupplierLedgerReport = lazy(() => import('./pages/reports/SupplierLedgerReport'));
+const LedgerWiseReport = lazy(() => import('./pages/reports/LedgerWiseReport'));
 const CustomerOutstandingReport = lazy(() => import('./pages/reports/CustomerOutstandingReport'));
 const SupplierOutstandingReport = lazy(() => import('./pages/reports/SupplierOutstandingReport'));
 const TrialBalanceReport = lazy(() => import('./pages/reports/TrialBalanceReport'));
@@ -146,7 +147,8 @@ function App() {
                 <Route path="reports/register/journal" element={<Navigate to="/reports/journal-register" replace />} />
                 <Route path="reports/customer-ledger" element={<CustomerLedgerReport />} />
                 <Route path="reports/supplier-ledger" element={<SupplierLedgerReport />} />
-                <Route path="reports/ledger-statement" element={<CustomerLedgerReport />} />
+                <Route path="reports/ledger-wise" element={<LedgerWiseReport />} />
+                <Route path="reports/ledger-statement" element={<LedgerWiseReport />} />
                 <Route path="reports/customer-outstanding" element={<CustomerOutstandingReport />} />
                 <Route path="reports/supplier-outstanding" element={<SupplierOutstandingReport />} />
                 <Route path="reports/trial-balance" element={<TrialBalanceReport />} />

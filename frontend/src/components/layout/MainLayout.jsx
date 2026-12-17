@@ -1,18 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
-import { ChevronRight, Home, Building2, X } from 'lucide-react';
+import { ChevronRight, Home, Building2, X, ArrowUp } from 'lucide-react';
+import { useSmoothWheelScroll } from '../../utils/useSmoothScroll';
 
 const MainLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const mainRef = useRef(null);
 
-  // Auto-close mobile drawer when user navigates to a new page
+  useSmoothWheelScroll(mainRef);
+
+  // Auto-close mobile drawer & reset main scroll when user navigates to a new page
   useEffect(() => {
     setMobileMenuOpen(false);
+    mainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      setShowScrollTop(el.scrollTop > 320);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -76,14 +92,14 @@ const MainLayout = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F5F5] text-[#222222]">
+    <div className="h-screen overflow-hidden flex flex-col bg-[#F5F5F5] text-[#222222]">
           <Header
             onToggleMobileMenu={() => setMobileMenuOpen(prev => !prev)}
             isMobileMenuOpen={mobileMenuOpen}
           />
-          <div className="flex flex-1 relative">
+          <div className="flex flex-1 min-h-0 overflow-hidden relative">
             {/* Desktop Sidebar (hidden on mobile, visible on md and up) */}
-            <aside className="hidden md:flex flex-col flex-shrink-0">
+            <aside className="hidden md:flex flex-col flex-shrink-0 min-h-0">
               <Sidebar />
             </aside>
 
@@ -116,7 +132,7 @@ const MainLayout = () => {
 
                   {/* Drawer Navigation List */}
                   <div
-                    className="flex-1 overflow-y-auto"
+                    className="flex-1 overflow-y-auto smooth-scroll-pane"
                     onClick={(e) => {
                       if (e.target.closest('a')) setMobileMenuOpen(false);
                     }}
@@ -128,7 +144,7 @@ const MainLayout = () => {
             )}
 
             {/* Main Content Area */}
-            <main className="flex-1 flex flex-col min-w-0 h-[calc(100vh-84px)] overflow-y-auto">
+            <main ref={mainRef} className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto smooth-scroll-pane relative">
               {/* Breadcrumbs */}
                     <div className="no-print bg-white px-3 sm:px-5 py-2 border-b border-[#D6D6D6] flex items-center justify-between text-xs select-none">
                       <div className="flex items-center space-x-1.5 text-gray-500 overflow-x-auto whitespace-nowrap scrollbar-none py-0.5">
@@ -161,6 +177,17 @@ const MainLayout = () => {
                         <div className="flex-1 p-3 sm:p-4 md:p-6 overflow-x-hidden min-w-0">
                           <Outlet />
                         </div>
+
+                        {showScrollTop && (
+                          <button
+                            type="button"
+                            onClick={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                            title="Scroll to top"
+                            className="no-print print:hidden fixed bottom-5 right-5 z-30 w-9 h-9 rounded-full bg-[#0A3D62] hover:bg-[#0D47A1] text-white shadow-lg border border-white/20 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                          >
+                            <ArrowUp className="w-4 h-4" />
+                          </button>
+                        )}
                       </main>
                     </div>
                 </div>

@@ -9,41 +9,37 @@ import {
   RotateCcw,
   Search,
   Check,
-  X,
   FileSpreadsheet,
   FileText,
   Calculator,
   UserCheck,
-  Calendar,
-  Hash,
-  Package
+  RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useApp } from '../context/AppContext';
-import { formatCurrency, formatWholeCurrency, formatDate, formatInputDate, formatCompanyPhones } from '../utils/formatters';
+import {
+  formatCurrency,
+  formatWholeCurrency,
+  formatDate,
+  formatInputDate,
+  formatCompanyPhones
+} from '../utils/formatters';
 import { exportToExcel, exportToPDF } from '../utils/exportUtils';
 import BillingPrintModal from '../components/billing/BillingPrintModal';
 import SearchableSelect from '../components/common/SearchableSelect';
 import DeleteConfirmModal from '../components/common/DeleteConfirmModal';
 
-const LOCAL_STORAGE_KEY = 'tally_billing_records_v1';
-
-const getInitialInvoices = () => {
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch (err) {
-    console.error('Error loading billing data from localStorage:', err);
-    return [];
-  }
-};
+const LEGACY_LOCAL_STORAGE_KEY = 'tally_billing_records_v1';
 
 const BillingPage = () => {
   const { company } = useApp();
 
-  // Invoices list in localStorage
-  const [invoices, setInvoices] = useState(getInitialInvoices);
+  // Invoices list from Backend Database
+  const [invoices, setInvoices] = useState([]);
+  const [loadingInvoices, setLoadingInvoices] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Sundry Debtors customers list
   const [debtors, setDebtors] = useState([]);
@@ -66,43 +62,67 @@ const BillingPage = () => {
     qty: '',
     unit: 'KG', // 'KG' or 'LTR'
     rate: '',
-    otherCharges: '', // NEW
-    remarks: ''       // NEW
+    otherCharges: '',
+    remarks: ''
   });
 
   const [editingId, setEditingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [printInvoice, setPrintInvoice] = useState(null);
 
-  // Sync with localStorage
+  // Fetch Billing records from backend (and migrate legacy localStorage records once) + Sundry Debtors
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(invoices));
-    } catch (err) {
-      console.error('Error saving billing data to localStorage:', err);
-    }
-  }, [invoices]);
-
-  // Fetch Sundry Debtors
-  useEffect(() => {
-    const fetchDebtors = async () => {
+    const fetchInitialData = async () => {
       try {
+        setLoadingInvoices(true);
         setLoadingDebtors(true);
-        const res = await api.get('/ledgers', {
-          params: { groups: 'Sundry Debtors' }
-        });
-        const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-        const filtered = list.filter(
-          l => l.groupName === 'Sundry Debtors' || l.ledgerType === 'Customer'
+
+        // One-time migration if legacy localStorage billing records exist
+        try {
+          const legacyRaw = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+          if (legacyRaw) {
+            const legacyItems = JSON.parse(legacyRaw);
+            if (Array.isArray(legacyItems) && legacyItems.length > 0) {
+              await api.post('/billing/bulk', { items: legacyItems });
+            }
+            localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+          }
+        } catch (migrationErr) {
+          console.error('Legacy billing migration warning:', migrationErr);
+        }
+
+        const [billingRes, debtorsRes] = await Promise.all([
+          api.get('/billing'),
+          api.get('/ledgers', { params: { groups: 'Sundry Debtors,Sundry Creditors' } })
+        ]);
+
+        const billingList = Array.isArray(billingRes?.data)
+          ? billingRes.data
+          : Array.isArray(billingRes)
+            ? billingRes
+            : [];
+        setInvoices(billingList);
+
+        const ledgerList = Array.isArray(debtorsRes?.data)
+          ? debtorsRes.data
+          : debtorsRes?.data?.data || [];
+        const filtered = ledgerList.filter(
+          (l) =>
+            l.groupName === 'Sundry Debtors' ||
+            l.groupName === 'Sundry Creditors' ||
+            l.ledgerType === 'Customer' ||
+            l.ledgerType === 'Supplier'
         );
         setDebtors(filtered);
       } catch (err) {
-        console.error('Failed to fetch Sundry Debtors:', err);
+        console.error('Failed to load billing page data:', err);
       } finally {
+        setLoadingInvoices(false);
         setLoadingDebtors(false);
       }
     };
-    fetchDebtors();
+
+    fetchInitialData();
   }, []);
 
   // Calculation logic:
@@ -111,7 +131,7 @@ const BillingPage = () => {
   const calculation = useMemo(() => {
     const q = parseFloat(formData.qty) || 0;
     const r = parseFloat(formData.rate) || 0;
-    const oc = parseFloat(formData.otherCharges) || 0; // NEW
+    const oc = parseFloat(formData.otherCharges) || 0;
     if (q <= 0 || r <= 0) {
       return { effectiveQty: 0, baseAmount: 0, otherCharges: oc, amount: 0, formulaStr: '' };
     }
@@ -130,32 +150,32 @@ const BillingPage = () => {
         amount: amt,
         formulaStr: `${q} KG ÷ 1.03 = ${effQty.toFixed(2)} LTR × ₹${r} = ₹${baseAmt}${chargeStr} = ₹${amt}`
       };
-    } else {
-      const rawBaseAmt = q * r;
-      const amt = Math.round(rawBaseAmt + oc);
-      const ocRounded = Math.round(oc);
-      const baseAmt = ocRounded > 0 ? Math.max(0, amt - ocRounded) : amt;
-      const chargeStr = ocRounded > 0 ? ` + ₹${ocRounded} (Other Charges)` : '';
-      return {
-        effectiveQty: q,
-        baseAmount: baseAmt,
-        otherCharges: ocRounded,
-        amount: amt,
-        formulaStr: `${q} LTR × ₹${r} = ₹${baseAmt}${chargeStr} = ₹${amt}`
-      };
     }
-  }, [formData.qty, formData.unit, formData.rate, formData.otherCharges]); // NEW dependency
+
+    const rawBaseAmt = q * r;
+    const amt = Math.round(rawBaseAmt + oc);
+    const ocRounded = Math.round(oc);
+    const baseAmt = ocRounded > 0 ? Math.max(0, amt - ocRounded) : amt;
+    const chargeStr = ocRounded > 0 ? ` + ₹${ocRounded} (Other Charges)` : '';
+    return {
+      effectiveQty: q,
+      baseAmount: baseAmt,
+      otherCharges: ocRounded,
+      amount: amt,
+      formulaStr: `${q} LTR × ₹${r} = ₹${baseAmt}${chargeStr} = ₹${amt}`
+    };
+  }, [formData.qty, formData.unit, formData.rate, formData.otherCharges]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleCustomerSelect = (e) => {
     const val = e.target.value;
     if (val === '__custom__') {
       setIsCustomCustomer(true);
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         customerName: '',
         customCustomerName: '',
@@ -164,8 +184,8 @@ const BillingPage = () => {
       }));
     } else {
       setIsCustomCustomer(false);
-      const selected = debtors.find(d => d.name === val);
-      setFormData(prev => ({
+      const selected = debtors.find((d) => d.name === val);
+      setFormData((prev) => ({
         ...prev,
         customerName: val,
         customCustomerName: '',
@@ -192,20 +212,21 @@ const BillingPage = () => {
       qty: '',
       unit: 'KG',
       rate: '',
-      otherCharges: '', // NEW
-      remarks: ''       // NEW
+      otherCharges: '',
+      remarks: ''
     });
   };
 
-  const handleSaveInvoice = (e) => {
+  const handleSaveInvoice = async (e) => {
     e.preventDefault();
+    if (saving) return;
 
     const finalCustomer = isCustomCustomer
       ? formData.customCustomerName.trim()
       : formData.customerName.trim();
 
     if (!finalCustomer) {
-      toast.error('Please select or enter Customer Name (Sundry Debtor)');
+      toast.error('Please select or enter Party Name');
       return;
     }
 
@@ -216,7 +237,7 @@ const BillingPage = () => {
 
     const q = parseFloat(formData.qty);
     const r = parseFloat(formData.rate);
-    const oc = parseFloat(formData.otherCharges) || 0; // NEW
+    const oc = parseFloat(formData.otherCharges) || 0;
 
     if (isNaN(q) || q <= 0) {
       toast.error('Please enter valid Quantity (> 0)');
@@ -235,116 +256,88 @@ const BillingPage = () => {
 
     const { effectiveQty, amount } = calculation;
 
-    const selected = debtors.find(d => d.name === finalCustomer);
+    const selected = debtors.find((d) => d.name === finalCustomer);
     const finalAddress = formData.customerAddress || selected?.address || '';
-    const finalContact = formData.customerContact || selected?.mobileNumber || selected?.mobile || selected?.phone || '';
+    const finalContact =
+      formData.customerContact ||
+      selected?.mobileNumber ||
+      selected?.mobile ||
+      selected?.phone ||
+      '';
 
-    if (editingId) {
-      // Update existing
-      setInvoices(prev =>
-        prev.map(item =>
-          item.id === editingId
-            ? {
-              ...item,
-              customerName: finalCustomer,
-              customerAddress: finalAddress,
-              customerContact: finalContact,
-              date: formData.date,
-              driverName: formData.driverName?.trim() || '',
-              vehicleNo: formData.vehicleNo?.trim() || '',
-              driverNo: formData.driverNo?.trim() || '',
-              itemName: formData.itemName.trim(),
-              qty: q,
-              unit: formData.unit,
-              rate: r,
-              otherCharges: oc,          // NEW
-              remarks: formData.remarks?.trim() || '', // NEW
-              effectiveQty,
-              amount,
-              updatedAt: new Date().toISOString()
-            }
-            : item
-        )
-      );
-      toast.success(`Bill for ${finalCustomer} updated successfully!`);
-      resetForm();
-    } else {
-      const newInvoice = {
-        id: Date.now().toString(),
-        customerName: finalCustomer,
-        customerAddress: finalAddress,
-        customerContact: finalContact,
-        date: formData.date,
-        driverName: formData.driverName?.trim() || '',
-        vehicleNo: formData.vehicleNo?.trim() || '',
-        driverNo: formData.driverNo?.trim() || '',
-        itemName: formData.itemName.trim(),
-        qty: q,
-        unit: formData.unit,
-        rate: r,
-        otherCharges: oc,          // NEW
-        remarks: formData.remarks?.trim() || '', // NEW
-        effectiveQty,
-        amount,
-        createdAt: new Date().toISOString()
-      };
+    const payload = {
+      customerName: finalCustomer,
+      customerAddress: finalAddress,
+      customerContact: finalContact,
+      date: formData.date,
+      driverName: formData.driverName?.trim() || '',
+      vehicleNo: formData.vehicleNo?.trim() || '',
+      driverNo: formData.driverNo?.trim() || '',
+      itemName: formData.itemName.trim(),
+      qty: q,
+      unit: formData.unit,
+      rate: r,
+      otherCharges: oc,
+      remarks: formData.remarks?.trim() || '',
+      effectiveQty,
+      amount
+    };
 
-      const updated = [newInvoice, ...invoices];
-      setInvoices(updated);
-      toast.success(`Bill for ${finalCustomer} added to Billing table!`);
-
-      // Reset form
-      resetForm();
+    try {
+      setSaving(true);
+      if (editingId) {
+        const res = await api.put(`/billing/${editingId}`, payload);
+        const updatedRecord = res?.data || { ...payload, _id: editingId };
+        setInvoices((prev) =>
+          prev.map((item) => ((item._id || item.id) === editingId ? updatedRecord : item))
+        );
+        toast.success(`Bill for ${finalCustomer} updated successfully!`);
+        resetForm();
+      } else {
+        const res = await api.post('/billing', payload);
+        const createdRecord = res?.data;
+        if (createdRecord) {
+          setInvoices((prev) => [createdRecord, ...prev]);
+        }
+        toast.success(`Bill for ${finalCustomer} saved to database!`);
+        resetForm();
+      }
+    } catch (err) {
+      // handled by ApiService interceptor
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleEdit = (item) => {
-    setEditingId(item.id);
-    // Check if customer exists in debtors list
-    const found = debtors.some(d => d.name === item.customerName);
-    const debtor = debtors.find(d => d.name === item.customerName);
-    const addr = item.customerAddress || debtor?.address || '';
-    const cont = item.customerContact || debtor?.mobileNumber || debtor?.mobile || debtor?.phone || '';
+    const itemId = item._id || item.id;
+    setEditingId(itemId);
 
-    if (found) {
-      setIsCustomCustomer(false);
-      setFormData({
-        id: item.id,
-        customerName: item.customerName,
-        customCustomerName: '',
-        customerAddress: addr,
-        customerContact: cont,
-        date: item.date,
-        driverName: item.driverName || '',
-        vehicleNo: item.vehicleNo || '',
-        driverNo: item.driverNo || '',
-        itemName: item.itemName,
-        qty: item.qty,
-        unit: item.unit,
-        rate: item.rate,
-        otherCharges: item.otherCharges || '', // NEW
-        remarks: item.remarks || ''            // NEW
-      });
-    } else {
-      setIsCustomCustomer(true);
-      setFormData({
-        id: item.id,
-        customerName: '__custom__',
-        customCustomerName: item.customerName,
-        customerAddress: addr,
-        customerContact: cont,
-        date: item.date,
-        driverName: item.driverName || '',
-        vehicleNo: item.vehicleNo || '',
-        driverNo: item.driverNo || '',
-        itemName: item.itemName,
-        qty: item.qty,
-        unit: item.unit,
-        rate: item.rate,
-        otherCharges: item.otherCharges || '', // NEW
-        remarks: item.remarks || ''            // NEW
-      });
-    }
+    const found = debtors.some((d) => d.name === item.customerName);
+    const debtor = debtors.find((d) => d.name === item.customerName);
+    const addr = item.customerAddress || debtor?.address || '';
+    const cont =
+      item.customerContact || debtor?.mobileNumber || debtor?.mobile || debtor?.phone || '';
+
+    setIsCustomCustomer(!found);
+    setFormData({
+      id: itemId,
+      customerName: found ? item.customerName : '__custom__',
+      customCustomerName: found ? '' : item.customerName,
+      customerAddress: addr,
+      customerContact: cont,
+      date: formatInputDate(item.date),
+      driverName: item.driverName || '',
+      vehicleNo: item.vehicleNo || '',
+      driverNo: item.driverNo || '',
+      itemName: item.itemName,
+      qty: item.qty,
+      unit: item.unit,
+      rate: item.rate,
+      otherCharges: item.otherCharges || '',
+      remarks: item.remarks || ''
+    });
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -357,22 +350,31 @@ const BillingPage = () => {
     setDeleteTarget({ type: 'all' });
   };
 
-  const confirmDeleteBilling = () => {
-    if (!deleteTarget) return;
-    if (deleteTarget.type === 'all') {
-      setInvoices([]);
-      localStorage.removeItem(LOCAL_STORAGE_KEY);
-      resetForm();
-      toast.success('All billing records cleared');
-    } else {
-      const { id } = deleteTarget;
-      setInvoices(prev => prev.filter(item => item.id !== id));
-      toast.success('Bill deleted');
-      if (editingId === id) {
+  const confirmDeleteBilling = async () => {
+    if (!deleteTarget || deleting) return;
+    try {
+      setDeleting(true);
+      if (deleteTarget.type === 'all') {
+        await api.delete('/billing');
+        setInvoices([]);
+        localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
         resetForm();
+        toast.success('All billing records cleared');
+      } else {
+        const { id } = deleteTarget;
+        await api.delete(`/billing/${id}`);
+        setInvoices((prev) => prev.filter((item) => (item._id || item.id) !== id));
+        toast.success('Bill deleted');
+        if (editingId === id) {
+          resetForm();
+        }
       }
+      setDeleteTarget(null);
+    } catch (err) {
+      // handled by ApiService interceptor
+    } finally {
+      setDeleting(false);
     }
-    setDeleteTarget(null);
   };
 
   // Filtered invoices for search
@@ -380,14 +382,15 @@ const BillingPage = () => {
     if (!searchTerm.trim()) return invoices;
     const term = searchTerm.toLowerCase();
     return invoices.filter(
-      inv =>
+      (inv) =>
         (inv.customerName || '').toLowerCase().includes(term) ||
         (inv.driverName || '').toLowerCase().includes(term) ||
         (inv.vehicleNo || '').toLowerCase().includes(term) ||
         (inv.driverNo || '').toLowerCase().includes(term) ||
         (inv.itemName || '').toLowerCase().includes(term) ||
-        (inv.remarks || '').toLowerCase().includes(term) || // NEW: search in remarks
-        (inv.date || '').includes(term)
+        (inv.remarks || '').toLowerCase().includes(term) ||
+        formatDate(inv.date).toLowerCase().includes(term) ||
+        formatInputDate(inv.date).includes(term)
     );
   }, [invoices, searchTerm]);
 
@@ -416,21 +419,21 @@ const BillingPage = () => {
       toast.error('No billing records to export');
       return;
     }
-    const hasOtherCharges = filteredInvoices.some(inv => (Number(inv.otherCharges) || 0) > 0);
-    const hasRemarks = filteredInvoices.some(inv => Boolean((inv.remarks || '').trim()));
+    const hasOtherCharges = filteredInvoices.some((inv) => (Number(inv.otherCharges) || 0) > 0);
+    const hasRemarks = filteredInvoices.some((inv) => Boolean((inv.remarks || '').trim()));
 
     const rows = filteredInvoices.map((inv, idx) => {
       const row = {
         '#': idx + 1,
         'Date': formatDate(inv.date),
-        'Customer Name (Sundry Debtor)': inv.customerName,
+        'Party Name': inv.customerName,
         'Vehicle No': inv.vehicleNo || '-',
         'Driver Name': inv.driverName || '-',
         'Driver Contact': inv.driverNo || '-',
         'Item Name': inv.itemName,
         'Qty Entered': inv.qty,
         'Unit': inv.unit,
-        'Effective Qty (LTR)': Number(getLtrQty(inv).toFixed(3)),
+        'Effective Qty (LTR)': Number(getLtrQty(inv).toFixed(2)),
         'Rate (₹)': inv.rate
       };
       if (hasOtherCharges) {
@@ -439,7 +442,8 @@ const BillingPage = () => {
       if (hasRemarks) {
         row['Remarks'] = inv.remarks || '-';
       }
-      row['Calculation Formula'] = inv.unit === 'KG' ? `(${inv.qty} / 1.03) * ${inv.rate}` : `${inv.qty} * ${inv.rate}`;
+      row['Calculation Formula'] =
+        inv.unit === 'KG' ? `(${inv.qty} / 1.03) * ${inv.rate}` : `${inv.qty} * ${inv.rate}`;
       row['Amount (₹)'] = Math.round(Number(inv.amount) || 0);
       return row;
     });
@@ -447,14 +451,14 @@ const BillingPage = () => {
     const totalRow = {
       '#': '',
       'Date': '',
-      'Customer Name (Sundry Debtor)': '',
+      'Party Name': '',
       'Vehicle No': '',
       'Driver Name': '',
       'Driver Contact': '',
       'Item Name': '',
       'Qty Entered': '',
       'Unit': 'LTR',
-      'Effective Qty (LTR)': Number(totalQty.toFixed(3)),
+      'Effective Qty (LTR)': Number(totalQty.toFixed(2)),
       'Rate (₹)': 'TOTAL BILLING AMOUNT:'
     };
     if (hasOtherCharges) {
@@ -476,10 +480,21 @@ const BillingPage = () => {
       toast.error('No billing records to export');
       return;
     }
-    const hasOtherCharges = filteredInvoices.some(inv => (Number(inv.otherCharges) || 0) > 0);
-    const hasRemarks = filteredInvoices.some(inv => Boolean((inv.remarks || '').trim()));
+    const hasOtherCharges = filteredInvoices.some((inv) => (Number(inv.otherCharges) || 0) > 0);
+    const hasRemarks = filteredInvoices.some((inv) => Boolean((inv.remarks || '').trim()));
 
-    const columns = ['#', 'Date', 'Customer Name', 'Vehicle No', 'Driver Name', 'Driver No', 'Item Name', 'Qty', 'Unit', 'Rate (₹)'];
+    const columns = [
+      '#',
+      'Date',
+      'Party Name',
+      'Vehicle No',
+      'Driver Name',
+      'Driver No',
+      'Item Name',
+      'Qty',
+      'Unit',
+      'Rate (₹)'
+    ];
     if (hasOtherCharges) columns.push('Other Chg (₹)');
     if (hasRemarks) columns.push('Remarks');
     columns.push('Amount (₹)');
@@ -531,9 +546,12 @@ const BillingPage = () => {
     });
   };
 
-  // Single Invoice PDF Generation
-  const handleDownloadSingleInvoicePDF = async (item) => {
+  // Single Invoice PDF Generation (Sale Voucher / Purchase Voucher)
+  const handleDownloadSingleInvoicePDF = async (item, voucherType = 'SALE') => {
     try {
+      const isPurchase = voucherType === 'PURCHASE';
+      const voucherBadgeText = isPurchase ? 'PURCHASE VOUCHER' : 'SALE VOUCHER';
+      const voucherSubtitle = isPurchase ? 'Purchase Voucher' : 'Sale Voucher';
       const { default: jsPDF } = await import('jspdf');
       await import('jspdf-autotable');
       const doc = new jsPDF('portrait');
@@ -543,7 +561,9 @@ const BillingPage = () => {
 
       // Measure Company Header lines first for dynamic banner height
       const compName = (company?.companyName || 'PUSHTI ENTERPRISE').toUpperCase();
-      const compAddr = [company?.address, company?.city, company?.state, company?.pincode].filter(Boolean).join(', ');
+      const compAddr = [company?.address, company?.city, company?.state, company?.pincode]
+        .filter(Boolean)
+        .join(', ');
       const compPhone = formatCompanyPhones(company);
       const compEmail = (company?.email || '').trim();
       const contactParts = [];
@@ -588,8 +608,8 @@ const BillingPage = () => {
         doc.text(contactLines, marginX + 1, hy);
       }
 
-      // Right: SALE VOUCHER Pill + Date
-      const badgeW = 42;
+      // Right: Voucher Pill + Date
+      const badgeW = isPurchase ? 48 : 42;
       const badgeH = 7;
       const badgeX = pageWidth - marginX - badgeW - 1;
       const badgeY = 14.5;
@@ -598,26 +618,34 @@ const BillingPage = () => {
       doc.setFontSize(9.5);
       doc.setTextColor(10, 61, 98);
       doc.setFont('helvetica', 'bold');
-      doc.text('SALE VOUCHER', badgeX + badgeW / 2, badgeY + 4.8, { align: 'center' });
+      doc.text(voucherBadgeText, badgeX + badgeW / 2, badgeY + 4.8, { align: 'center' });
 
       if (item.date) {
         doc.setFontSize(8.2);
         doc.setTextColor(224, 242, 254);
         doc.setFont('helvetica', 'bold');
-        doc.text(`Date: ${formatDate(item.date)}`, pageWidth - marginX - 3, badgeY + badgeH + 5, { align: 'right' });
+        doc.text(`Date: ${formatDate(item.date)}`, pageWidth - marginX - 3, badgeY + badgeH + 5, {
+          align: 'right'
+        });
       }
 
       // Party & Vehicle Details — only filled fields
-      const debtor = debtors.find(d => d.name === item.customerName);
+      const debtor = debtors.find((d) => d.name === item.customerName);
       const customerAddress = (item.customerAddress || debtor?.address || '').trim();
-      const customerContact = (item.customerContact || debtor?.mobileNumber || debtor?.mobile || debtor?.phone || '').trim();
+      const customerContact = (
+        item.customerContact ||
+        debtor?.mobileNumber ||
+        debtor?.mobile ||
+        debtor?.phone ||
+        ''
+      ).trim();
       const driverName = (item.driverName || '').trim();
       const vehicleNo = (item.vehicleNo || '').trim();
       const driverNo = (item.driverNo || '').trim();
       const remarks = (item.remarks || '').trim();
 
       const leftItems = [];
-      if (item.customerName) leftItems.push({ label: 'Customer:', value: item.customerName, bold: true });
+      if (item.customerName) leftItems.push({ label: 'Party Name:', value: item.customerName, bold: true });
       if (customerAddress) leftItems.push({ label: 'Address:', value: customerAddress });
       if (customerContact) leftItems.push({ label: 'Contact No:', value: customerContact });
 
@@ -821,7 +849,7 @@ const BillingPage = () => {
       doc.setFontSize(7.8);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `${company?.companyName || 'Tally Prime ERP'}  •  Computer Generated Sale Voucher`,
+        `${company?.companyName || 'Tally Prime ERP'}  •  Computer Generated ${voucherSubtitle}`,
         pageWidth / 2,
         footerLineY + 5.5,
         { align: 'center' }
@@ -833,9 +861,10 @@ const BillingPage = () => {
       doc.setLineWidth(0.4);
       doc.rect(10, 10, pageWidth - 20, cardBottomY - 10, 'S');
 
-      const fileName = `Bill_${(item.customerName || 'Customer').replace(/[^a-zA-Z0-9]/g, '_')}_${(item.vehicleNo || 'Vehicle').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+      const filePrefix = isPurchase ? 'Purchase_Voucher' : 'Sale_Voucher';
+      const fileName = `${filePrefix}_${(item.customerName || 'Customer').replace(/[^a-zA-Z0-9]/g, '_')}_${(item.vehicleNo || 'Vehicle').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
       doc.save(fileName);
-      toast.success(`Bill PDF downloaded for ${item.customerName}`);
+      toast.success(`${voucherSubtitle} PDF downloaded for ${item.customerName}`);
     } catch (err) {
       console.error('Error generating PDF:', err);
       toast.error('Failed to generate PDF');
@@ -854,7 +883,7 @@ const BillingPage = () => {
             <h1 className="text-sm font-bold text-[#0D47A1] uppercase tracking-wide flex items-center gap-2">
               Billing & Invoicing
               <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-200 uppercase">
-                Local Standalone
+                Database Synced
               </span>
             </h1>
             <p className="text-[11px] text-gray-500">
@@ -866,16 +895,18 @@ const BillingPage = () => {
 
         <div className="flex items-center space-x-2">
           <button
+            type="button"
             onClick={handleExportTableExcel}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-xs"
+            className="flex items-center space-x-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-xs cursor-pointer"
             title="Export Billing Table to Excel"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel</span>
           </button>
           <button
+            type="button"
             onClick={handleExportTablePDF}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-[#1976D2] hover:bg-[#1565C0] text-white rounded text-xs font-semibold shadow-xs"
+            className="flex items-center space-x-1 px-2.5 py-1.5 bg-[#1976D2] hover:bg-[#1565C0] text-white rounded text-xs font-semibold shadow-xs cursor-pointer"
             title="Export Billing Table to PDF"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -883,9 +914,10 @@ const BillingPage = () => {
           </button>
           {invoices.length > 0 && (
             <button
+              type="button"
               onClick={handleClearAll}
-              className="flex items-center space-x-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-xs font-semibold"
-              title="Clear all local billing records"
+              className="flex items-center space-x-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-xs font-semibold cursor-pointer"
+              title="Clear all billing records"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear All</span>
@@ -905,18 +937,18 @@ const BillingPage = () => {
           </div>
           {editingId && (
             <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-              Editing: {formData.customerName || 'Bill'}
+              Editing: {(isCustomCustomer ? formData.customCustomerName : formData.customerName) || 'Bill'}
             </span>
           )}
         </div>
 
         <form onSubmit={handleSaveInvoice} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {/* Customer Name Dropdown (Sundry Debtors) */}
+            {/* Party Name Dropdown (Sundry Debtors & Creditors) */}
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1 flex items-center justify-between">
-                <span>Customer Name (Sundry Debtors) *</span>
-                {loadingDebtors && <span className="text-[10px] text-sky-600 font-normal">Loading debtors...</span>}
+                <span>Party Name (Debtors & Creditors) *</span>
+                {loadingDebtors && <span className="text-[10px] text-sky-600 font-normal">Loading parties...</span>}
               </label>
 
               {!isCustomCustomer ? (
@@ -925,18 +957,20 @@ const BillingPage = () => {
                     required
                     value={formData.customerName}
                     onChange={(val) => handleCustomerSelect({ target: { value: val } })}
-                    placeholder="-- Select Sundry Debtor (Customer) --"
-                    searchPlaceholder="Search customer name or city..."
+                    placeholder="-- Select Party Name --"
+                    searchPlaceholder="Search party name or city..."
                     icon={UserCheck}
                     options={[
                       ...debtors.map((d) => ({
                         value: d.name,
                         label: d.name,
-                        sublabel: [d.mobileNumber || d.mobile || d.phone, d.address].filter(Boolean).join(' • ')
+                        sublabel: [d.mobileNumber || d.mobile || d.phone, d.address]
+                          .filter(Boolean)
+                          .join(' • ')
                       })),
                       {
                         value: '__custom__',
-                        label: '+ Enter Custom Customer Name',
+                        label: '+ Enter Custom Party Name',
                         isActionOption: true,
                         highlightClass: 'bg-sky-50/70 hover:bg-sky-100/80 border-t border-slate-100'
                       }
@@ -956,7 +990,7 @@ const BillingPage = () => {
                     <input
                       type="text"
                       name="customCustomerName"
-                      placeholder="Type Customer / Party Name..."
+                      placeholder="Type Party Name..."
                       value={formData.customCustomerName}
                       onChange={handleInputChange}
                       className="w-full text-xs p-2 border border-gray-300 rounded font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
@@ -964,9 +998,15 @@ const BillingPage = () => {
                     />
                     <button
                       type="button"
-                      onClick={() => setIsCustomCustomer(false)}
+                      onClick={() => {
+                        setIsCustomCustomer(false);
+                        setFormData((prev) => ({
+                          ...prev,
+                          customerName: prev.customerName === '__custom__' ? '' : prev.customerName
+                        }));
+                      }}
                       className="text-xs px-2 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 whitespace-nowrap cursor-pointer"
-                      title="Switch back to debtors list"
+                      title="Switch back to party list"
                     >
                       Select List
                     </button>
@@ -975,7 +1015,7 @@ const BillingPage = () => {
                     <input
                       type="text"
                       name="customerAddress"
-                      placeholder="Customer Address (optional)"
+                      placeholder="Party Address (optional)"
                       value={formData.customerAddress}
                       onChange={handleInputChange}
                       className="w-full text-xs p-1.5 border border-gray-300 rounded font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
@@ -1047,8 +1087,7 @@ const BillingPage = () => {
                 type="text"
                 name="driverNo"
                 placeholder="Enter Contact Number"
-                maxLength={10}
-                minLength={10}
+                maxLength={15}
                 value={formData.driverNo}
                 onChange={handleInputChange}
                 className="w-full text-xs p-2 border border-gray-300 rounded font-mono font-semibold text-gray-800 focus:border-[#1976D2] focus:outline-none"
@@ -1124,7 +1163,7 @@ const BillingPage = () => {
               />
             </div>
 
-            {/* Other Charges (NEW) */}
+            {/* Other Charges */}
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
                 Other Charges (₹)
@@ -1141,7 +1180,7 @@ const BillingPage = () => {
               />
             </div>
 
-            {/* Remarks (NEW) */}
+            {/* Remarks */}
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wide mb-1">
                 Remarks
@@ -1192,10 +1231,11 @@ const BillingPage = () => {
               <div className="flex items-center space-x-2">
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-xs shadow flex items-center space-x-1.5 transition-colors cursor-pointer"
+                  disabled={saving}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded font-bold text-xs shadow flex items-center space-x-1.5 transition-colors cursor-pointer"
                 >
                   {editingId ? <Check className="w-4 h-4" /> : <PlusCircle className="w-4 h-4" />}
-                  <span>{editingId ? 'Update Bill' : 'Add Bill'}</span>
+                  <span>{saving ? 'Saving...' : editingId ? 'Update Bill' : 'Add Bill'}</span>
                 </button>
 
                 <button
@@ -1222,16 +1262,17 @@ const BillingPage = () => {
               <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
               <input
                 type="text"
-                placeholder="Search by customer, vehicle, driver, item, remarks..."
+                placeholder="Search by party, vehicle, driver, item, remarks..."
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full text-xs pl-8 pr-3 py-1.5 border border-gray-300 rounded focus:border-[#1976D2] focus:outline-none bg-white"
               />
             </div>
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="text-xs text-gray-500 hover:text-gray-800"
+                className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
               >
                 Clear
               </button>
@@ -1253,28 +1294,35 @@ const BillingPage = () => {
 
         {/* Data Table */}
         <div className="overflow-x-auto">
-          <table className="tally-table w-full min-w-[1100px]"> {/* wider for new columns */}
+          <table className="tally-table w-full min-w-[1100px]">
             <thead>
               <tr>
                 <th className="w-10 text-center">#</th>
                 <th className="w-24 text-center">Date</th>
-                <th className="text-left min-w-[150px]">Customer Name</th>
+                <th className="text-left min-w-[150px]">Party Name</th>
                 <th className="w-28 text-center font-mono">Vehicle No</th>
                 <th className="w-32 text-left">Driver Name</th>
                 <th className="w-28 text-center font-mono">Driver No</th>
                 <th className="text-left min-w-[130px]">Item Name</th>
                 <th className="w-24 text-right">QTY & Unit</th>
                 <th className="w-20 text-right">Rate (₹)</th>
-                <th className="w-24 text-right">Other Chg (₹)</th> {/* NEW */}
-                <th className="text-left min-w-[120px]">Remarks</th>   {/* NEW */}
+                <th className="w-24 text-right">Other Chg (₹)</th>
+                <th className="text-left min-w-[120px]">Remarks</th>
                 <th className="w-28 text-right">Amount (₹)</th>
-                <th className="w-32 text-center no-print">Action</th>
+                <th className="w-40 text-center no-print">Action</th>
               </tr>
             </thead>
             <tbody>
-              {filteredInvoices.length > 0 ? (
+              {loadingInvoices ? (
+                <tr>
+                  <td colSpan="13" className="text-center py-8 text-gray-500">
+                    <RefreshCw className="w-5 h-5 animate-spin inline mr-2 text-[#0A3D62]" />
+                    Loading billing records from database...
+                  </td>
+                </tr>
+              ) : filteredInvoices.length > 0 ? (
                 filteredInvoices.map((inv, idx) => (
-                  <tr key={inv.id || idx} className="hover:bg-blue-50/40 transition-colors">
+                  <tr key={inv._id || inv.id || idx} className="hover:bg-blue-50/40 transition-colors">
                     <td className="text-center font-mono text-gray-500 text-xs">{idx + 1}</td>
                     <td className="text-center font-mono text-gray-700 whitespace-nowrap">
                       {formatDate(inv.date)}
@@ -1320,8 +1368,9 @@ const BillingPage = () => {
                       <div className="flex items-center justify-center space-x-1">
                         {/* Edit Button */}
                         <button
+                          type="button"
                           onClick={() => handleEdit(inv)}
-                          className="p-1 text-sky-700 hover:bg-sky-100 rounded transition-colors"
+                          className="p-1 text-sky-700 hover:bg-sky-100 rounded transition-colors cursor-pointer"
                           title="Edit Bill"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -1329,26 +1378,41 @@ const BillingPage = () => {
 
                         {/* Print Button */}
                         <button
+                          type="button"
                           onClick={() => setPrintInvoice(inv)}
-                          className="p-1 text-indigo-700 hover:bg-indigo-100 rounded transition-colors"
+                          className="p-1 text-indigo-700 hover:bg-indigo-100 rounded transition-colors cursor-pointer"
                           title="Print Bill"
                         >
                           <Printer className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* PDF Download Button */}
+                        {/* Sale Voucher PDF Download Button */}
                         <button
-                          onClick={() => handleDownloadSingleInvoicePDF(inv)}
-                          className="p-1 text-emerald-700 hover:bg-emerald-100 rounded transition-colors"
-                          title="Download Bill PDF"
+                          type="button"
+                          onClick={() => handleDownloadSingleInvoicePDF(inv, 'SALE')}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-1 text-emerald-700 hover:bg-emerald-100 rounded transition-colors cursor-pointer"
+                          title="Download Sale Voucher PDF"
                         >
                           <Download className="w-3.5 h-3.5" />
+                          <span className="text-[10px] font-bold">S</span>
+                        </button>
+
+                        {/* Purchase Voucher PDF Download Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSingleInvoicePDF(inv, 'PURCHASE')}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-1 text-amber-700 hover:bg-amber-100 rounded transition-colors cursor-pointer"
+                          title="Download Purchase Voucher PDF"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span className="text-[10px] font-bold">P</span>
                         </button>
 
                         {/* Delete Button */}
                         <button
-                          onClick={() => handleDelete(inv.id, inv.customerName)}
-                          className="p-1 text-rose-700 hover:bg-rose-100 rounded transition-colors"
+                          type="button"
+                          onClick={() => handleDelete(inv._id || inv.id, inv.customerName)}
+                          className="p-1 text-rose-700 hover:bg-rose-100 rounded transition-colors cursor-pointer"
                           title="Delete Bill"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1359,11 +1423,11 @@ const BillingPage = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="13" className="text-center py-8 text-gray-400"> {/* colSpan updated to 13 */}
+                  <td colSpan="13" className="text-center py-8 text-gray-400">
                     <Receipt className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                     <p className="font-semibold text-gray-600">No Billing Invoices Added Yet</p>
                     <p className="text-xs text-gray-400 mt-1">
-                      Fill the form above with customer, item, quantity, unit, and rate, then click{' '}
+                      Fill the form above with party, item, quantity, unit, and rate, then click{' '}
                       <span className="font-bold text-emerald-600">"Add Bill"</span>.
                     </p>
                   </td>
@@ -1380,8 +1444,8 @@ const BillingPage = () => {
                     {totalQty.toFixed(2)} LTR
                   </td>
                   <td className="p-2.5 text-right font-mono text-gray-600">-</td>
-                  <td className="p-2.5 text-right font-mono text-gray-600">-</td> {/* Other charges total (optional) */}
-                  <td className="p-2.5 text-right font-mono text-gray-600">-</td> {/* Remarks total placeholder */}
+                  <td className="p-2.5 text-right font-mono text-gray-600">-</td>
+                  <td className="p-2.5 text-right font-mono text-gray-600">-</td>
                   <td className="p-2.5 text-right font-mono text-sm text-emerald-900 whitespace-nowrap">
                     {formatWholeCurrency(totalAmount)}
                   </td>
@@ -1412,7 +1476,8 @@ const BillingPage = () => {
         }
         message="This action cannot be undone."
         confirmLabel={deleteTarget?.type === 'all' ? 'Clear All' : 'Confirm Delete'}
-        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+        onCancel={() => !deleting && setDeleteTarget(null)}
         onConfirm={confirmDeleteBilling}
       />
     </div>

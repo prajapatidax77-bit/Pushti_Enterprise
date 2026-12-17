@@ -213,6 +213,16 @@ const ApiService = {
   getRestaurantById: (restaurant_id) => ApiService.get(`/company/${restaurant_id}`),
 
   // ==========================================
+  // BILLING & INVOICING
+  // ==========================================
+  getBilling: () => ApiService.get("/billing"),
+  createBilling: (data) => ApiService.post("/billing", data),
+  bulkCreateBilling: (items) => ApiService.post("/billing/bulk", { items }),
+  updateBilling: (id, data) => ApiService.put(`/billing/${id}`, data),
+  deleteBilling: (id) => ApiService.delete(`/billing/${id}`),
+  clearAllBilling: () => ApiService.delete("/billing"),
+
+  // ==========================================
   // FISCAL YEAR & SETTINGS
   // ==========================================
   getFiscalYears: () => ApiService.get("/fiscal-years"),

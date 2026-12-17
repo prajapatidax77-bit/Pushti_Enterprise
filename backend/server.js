@@ -13,6 +13,7 @@ import supplierRoutes from './routes/supplierRoutes.js';
 import ledgerRoutes from './routes/ledgerRoutes.js';
 import voucherRoutes from './routes/voucherRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import billingRoutes from './routes/billingRoutes.js';
 
 // Dedicated Modular Routes for Vouchers
 import purchaseRoutes from './routes/purchaseRoutes.js';
@@ -152,6 +153,7 @@ apiPrefixes.forEach((prefix) => {
   app.use(`${prefix}/ledgers`, ledgerRoutes);
   app.use(`${prefix}/vouchers`, voucherRoutes);
   app.use(`${prefix}/reports`, reportRoutes);
+  app.use(`${prefix}/billing`, billingRoutes);
 });
 
 // Error Handler

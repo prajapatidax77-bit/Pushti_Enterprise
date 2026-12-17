@@ -103,7 +103,7 @@ const BillingPrintModal = ({ invoice, debtors = [], onClose }) => {
             <div className="text-left space-y-1">
               {invoice.customerName && (
                 <p>
-                  <span className="font-extrabold text-black">Customer :</span>{' '}
+                  <span className="font-extrabold text-black">Party Name:</span>{' '}
                   <span className="font-black text-black">{invoice.customerName}</span>
                 </p>
               )}
@@ -211,8 +211,8 @@ const BillingPrintModal = ({ invoice, debtors = [], onClose }) => {
             <span className="font-extrabold text-black">Calculation Note:</span>
             <p className="font-mono text-gray-900 mt-0.5">
               {isKg
-              ? `Formula: ${invoice.qty} KG ÷ 1.03 = ${ltrQty.toFixed(2)} LTR × ₹${invoice.rate} = ${formatWholeCurrency(baseAmt)}${oc > 0 ? ` + Other Charges ${formatWholeCurrency(oc)}` : ''} = ${formatWholeCurrency(totalAmt)}`
-              : `Formula: ${ltrQty.toFixed(2)} LTR × ₹${invoice.rate} = ${formatWholeCurrency(baseAmt)}${oc > 0 ? ` + Other Charges ${formatWholeCurrency(oc)}` : ''} = ${formatWholeCurrency(totalAmt)}`}
+                ? `Formula: ${invoice.qty} KG ÷ 1.03 = ${ltrQty.toFixed(2)} LTR × ₹${invoice.rate} = ${formatWholeCurrency(baseAmt)}${oc > 0 ? ` + Other Charges ${formatWholeCurrency(oc)}` : ''} = ${formatWholeCurrency(totalAmt)}`
+                : `Formula: ${ltrQty.toFixed(2)} LTR × ₹${invoice.rate} = ${formatWholeCurrency(baseAmt)}${oc > 0 ? ` + Other Charges ${formatWholeCurrency(oc)}` : ''} = ${formatWholeCurrency(totalAmt)}`}
             </p>
           </div>
 

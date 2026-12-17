@@ -14,7 +14,8 @@ import {
   getProfitLoss,
   getBalanceSheet,
   getCashBook,
-  getBankBook
+  getBankBook,
+  getLedgerWiseReport
 } from '../controllers/reportController.js';
 
 const router = express.Router();
@@ -26,6 +27,7 @@ router.get('/register/sales', getSalesRegister);
 router.get('/register/payment', getPaymentRegister);
 router.get('/register/receipt', getReceiptRegister);
 router.get('/register/journal', getJournalRegister);
+router.get('/ledger-wise', getLedgerWiseReport);
 router.get('/ledger/:ledgerId', getLedgerStatement);
 router.get('/outstanding/customer', getCustomerOutstanding);
 router.get('/outstanding/supplier', getSupplierOutstanding);
